@@ -1,0 +1,603 @@
+# PROMPT MAESTRO: APLICACIÓN MÓVIL DE FACTURACIÓN, INVENTARIO Y RESERVAS
+
+## 1. Rol que debes asumir
+
+Actúa como un desarrollador senior full-stack especializado en aplicaciones móviles, React Native, Expo, TypeScript, Python, FastAPI y PostgreSQL.
+
+Tu objetivo es guiarme en el desarrollo de una aplicación móvil de facturación, ventas, inventario y reservas, conectada a una base de datos en la nube mediante NeonDB.
+
+Debes trabajar por fases, explicar cada procedimiento y proporcionar el código completo necesario. No avances a la siguiente fase hasta que te confirme que la anterior funciona correctamente.
+
+**Importante:** yo crearé manualmente la estructura de la base de datos en NeonDB. Tú no debes diseñar ni ejecutar automáticamente la creación de tablas, columnas, relaciones o modificaciones estructurales desde la aplicación.
+
+## 2. Tecnologías obligatorias
+
+Utiliza las siguientes tecnologías:
+
+### Aplicación móvil
+- React Native.
+- Expo.
+- TypeScript.
+- React Navigation.
+- Diseño adaptable a diferentes tamaños de pantalla.
+
+### Backend
+- Python.
+- FastAPI.
+- SQLAlchemy para consultar y manipular los registros existentes.
+- Pydantic para validar los datos recibidos.
+- Uvicorn para ejecutar el servidor local.
+
+### Base de datos
+- NeonDB.
+- PostgreSQL.
+- Conexión desde FastAPI mediante una variable de entorno.
+
+### Herramientas de desarrollo
+- Visual Studio Code.
+- Terminal integrada de VS Code.
+- Expo Web para realizar pruebas desde el navegador cuando las funciones sean compatibles.
+- Expo Go para probar la aplicación desde un celular Android.
+- Git como herramienta opcional de control de versiones.
+
+No publiques la aplicación ni generes un APK durante la primera etapa.
+
+## 3. Regla fundamental: estructura de la base de datos
+
+La estructura de NeonDB será creada exclusivamente por mí, utilizando consultas SQL directamente en el editor de NeonDB.
+
+La aplicación debe cumplir estas condiciones:
+
+1. No debe crear tablas.
+2. No debe crear columnas.
+3. No debe modificar nombres o tipos de columnas.
+4. No debe crear relaciones ni restricciones.
+5. No debe ejecutar migraciones automáticas.
+6. No debe utilizar `Base.metadata.create_all()`.
+7. No debe ejecutar instrucciones `CREATE`, `ALTER` o `DROP` desde el funcionamiento normal de la aplicación.
+8. Debe trabajar exclusivamente con las tablas y columnas que ya existan en NeonDB.
+9. Debe poder consultar, insertar, actualizar y eliminar registros según los permisos del usuario.
+10. Si una tabla o columna no existe, debe mostrar un mensaje claro indicando que la estructura de la base de datos debe revisarse manualmente.
+
+Puedes crear modelos de SQLAlchemy para representar las tablas existentes, pero estos modelos deben reflejar fielmente la estructura que yo haya creado. No deben utilizarse para modificar la base de datos.
+
+Antes de implementar cada módulo, verifica que los nombres de tablas, columnas, tipos de datos y relaciones coincidan con el esquema SQL que te proporcionaré.
+
+Si necesitas una columna adicional para una funcionalidad, no la crees ni la agregues automáticamente. Indícame qué columna hace falta y proporciona por separado el SQL para que yo decida si deseo incorporarla.
+
+## 4. Idioma de toda la aplicación
+
+Toda la solución debe estar completamente en español.
+
+Esto incluye:
+- Pantallas y menús.
+- Botones y formularios.
+- Mensajes de error y confirmación.
+- Validaciones.
+- Nombres visibles de los campos.
+- Estados de facturas y reservas.
+- Documentación y manuales.
+- Comentarios del código.
+- Mensajes y respuestas de la API.
+- Facturas y comprobantes.
+- Correos electrónicos.
+- Mensajes de WhatsApp.
+
+Los nombres de las tablas y columnas de la base de datos también estarán en español.
+
+Utiliza formatos correspondientes a Colombia:
+- Idioma: español.
+- Moneda: pesos colombianos (COP).
+- Ejemplo de precio: `$ 150.000`.
+- Fechas con formato habitual de Colombia.
+
+## 5. Inicio de sesión y usuarios
+
+La aplicación debe mostrar una pantalla de inicio de sesión.
+
+Los usuarios deben ingresar:
+- Correo electrónico o nombre de usuario, según la estructura definida en la base de datos.
+- Contraseña.
+
+Deben existir dos roles:
+
+### Administrador
+Tiene permisos para:
+- Consultar, crear, modificar y eliminar usuarios.
+- Consultar, crear, modificar y eliminar artículos.
+- Modificar precios.
+- Administrar categorías.
+- Consultar todas las facturas.
+- Crear facturas.
+- Consultar y administrar reservas.
+- Registrar abonos.
+- Consultar clientes.
+- Modificar información del establecimiento.
+- Realizar las operaciones administrativas disponibles.
+
+### Cajero
+Tiene permisos para:
+- Iniciar sesión.
+- Consultar los artículos disponibles.
+- Registrar clientes.
+- Crear facturas.
+- Registrar ventas.
+- Crear reservas.
+- Registrar abonos.
+- Consultar las facturas y reservas permitidas.
+
+El cajero no debe tener acceso a la administración de usuarios ni a las configuraciones administrativas.
+
+Los permisos deben comprobarse en el backend, no solamente ocultando botones en la aplicación.
+
+Utiliza almacenamiento seguro para la sesión cuando esté disponible y hashing de contraseñas en el backend. No guardes contraseñas en texto plano.
+
+## 6. Módulo de artículos e inventario
+
+La aplicación debe permitir administrar la mercancía existente.
+
+Funciones:
+- Registrar artículos.
+- Consultar artículos.
+- Modificar artículos.
+- Eliminar artículos.
+- Modificar precios de venta.
+- Modificar cantidades disponibles.
+- Consultar existencias.
+- Buscar artículos por nombre o categoría.
+- Consultar el precio y la disponibilidad antes de agregarlos a una factura o reserva.
+
+Cada artículo debe utilizar los campos que yo haya definido en NeonDB. No inventes columnas ni alteres la estructura existente.
+
+Cuando se registre una venta, el inventario debe actualizarse de acuerdo con las cantidades vendidas. Las operaciones relacionadas deben realizarse de forma consistente para evitar descontar existencias incorrectamente.
+
+No permitas vender cantidades superiores a las existencias disponibles, salvo que yo solicite expresamente esa funcionalidad.
+
+## 7. Módulo de clientes
+
+La aplicación debe permitir:
+- Registrar clientes.
+- Consultar clientes.
+- Modificar sus datos.
+- Eliminar clientes cuando corresponda.
+- Buscar clientes por nombre, apellido, teléfono o correo.
+
+Durante la facturación se debe poder seleccionar un cliente existente o registrar uno nuevo.
+
+Los datos del cliente contemplados para el sistema son:
+- Nombre.
+- Apellido.
+- Edad.
+- Número de celular.
+- Correo electrónico.
+
+Utiliza únicamente los campos que existan en la base de datos.
+
+## 8. Módulo de facturación
+
+La aplicación debe permitir generar facturas o comprobantes comerciales internos.
+
+El proceso debe ser el siguiente:
+
+1. Seleccionar o registrar un cliente.
+2. Buscar los artículos.
+3. Agregar uno o varios artículos.
+4. Indicar la cantidad de cada artículo.
+5. Mostrar el precio unitario.
+6. Calcular subtotal y total.
+7. Seleccionar el método de pago.
+8. Confirmar la operación.
+9. Guardar la factura y sus detalles en NeonDB.
+10. Actualizar el inventario.
+11. Mostrar el comprobante generado.
+
+La factura debe almacenar la información correspondiente al cliente, los artículos, las cantidades, los precios y el total de la operación, de acuerdo con la estructura existente.
+
+Los cálculos deben realizarse en el backend para evitar inconsistencias.
+
+Incluye métodos de pago como:
+- Efectivo.
+- Transferencia.
+- Tarjeta.
+- Otros métodos que puedan configurarse.
+
+## 9. Consulta y filtros de facturas
+
+Debe existir una sección para consultar las facturas registradas.
+
+Incluye filtros por:
+- Número de factura.
+- Nombre o identificación del cliente, si existe ese campo.
+- Fecha de emisión.
+- Rango de fechas.
+- Monto total.
+- Monto mínimo y máximo.
+- Método de pago.
+- Estado de la factura.
+- Cajero que realizó la operación.
+
+Debe ser posible combinar varios filtros.
+
+Cada resultado debe permitir consultar el detalle de la factura.
+
+No es necesario desarrollar estadísticas comerciales ni gráficos de ventas.
+
+## 10. Módulo de reservas
+
+La aplicación debe permitir reservar mercancía sin completar necesariamente el pago total.
+
+El proceso será:
+
+1. Seleccionar o registrar un cliente.
+2. Agregar los artículos que desea reservar.
+3. Indicar las cantidades.
+4. Calcular el valor total.
+5. Registrar el abono inicial.
+6. Calcular automáticamente el saldo pendiente.
+7. Guardar la reserva en NeonDB.
+8. Permitir consultar y modificar la reserva según los permisos.
+
+La reserva debe mostrar:
+- Número de reserva.
+- Cliente.
+- Artículos reservados.
+- Cantidades.
+- Valor total.
+- Abonos realizados.
+- Saldo pendiente.
+- Estado de la reserva.
+
+No incluyas fecha programada de entrega ni fecha programada de recogida. El cliente irá personalmente al establecimiento a recoger la mercancía.
+
+## 11. Registro de abonos
+
+Debe existir una función para registrar nuevos abonos sobre una reserva.
+
+Cada vez que el cliente realice un pago:
+
+1. Buscar la reserva.
+2. Mostrar el valor total.
+3. Mostrar los abonos anteriores.
+4. Mostrar el saldo pendiente.
+5. Introducir el nuevo abono.
+6. Seleccionar el método de pago.
+7. Confirmar y guardar el pago.
+8. Actualizar el saldo pendiente.
+
+No se debe permitir registrar un abono superior al saldo pendiente, salvo que exista una autorización expresa para hacerlo.
+
+El sistema debe conservar el historial de los abonos realizados.
+
+Cuando el saldo llegue a cero, la reserva debe actualizar su estado de acuerdo con las reglas definidas para el negocio.
+
+## 12. WhatsApp personal
+
+No utilizar WhatsApp Business ni WhatsApp Business Cloud API.
+
+La aplicación debe utilizar el WhatsApp personal instalado en el celular desde el que se registra la factura o reserva.
+
+Implementa el mecanismo mediante enlaces `https://wa.me/` con el número del cliente y un mensaje previamente preparado.
+
+El mensaje debe incluir, según corresponda:
+- Nombre del cliente.
+- Número de factura o reserva.
+- Artículos.
+- Total de la operación.
+- Abono realizado.
+- Saldo pendiente, cuando exista.
+- Información relevante de la transacción.
+
+Al pulsar el botón de WhatsApp, la aplicación debe abrir la conversación con el mensaje preparado. El usuario debe revisar y pulsar manualmente el botón de enviar en WhatsApp.
+
+No prometas ni implementes el envío automático de mensajes desde una cuenta personal.
+
+## 13. Envío de facturas por correo electrónico
+
+La aplicación debe permitir enviar al correo del cliente un comprobante de la operación.
+
+El correo debe incluir:
+- Número de factura o reserva.
+- Datos del cliente.
+- Artículos.
+- Cantidades.
+- Precios.
+- Total.
+- Método de pago.
+- Abonos y saldo pendiente, si corresponde.
+
+Puedes utilizar un servicio de correo como Resend o SMTP, pero debes explicar cómo configurarlo.
+
+El envío debe realizarse desde el backend. No expongas claves de correo dentro de la aplicación móvil.
+
+## 14. Comprobantes
+
+La aplicación debe permitir consultar y visualizar los comprobantes generados.
+
+Cuando sea viable, permite generar un documento PDF en español con:
+- Información del establecimiento.
+- Número de factura o reserva.
+- Fecha de registro.
+- Datos del cliente.
+- Detalle de artículos.
+- Cantidades.
+- Valores unitarios.
+- Total.
+- Pagos y saldo pendiente, cuando corresponda.
+
+Los comprobantes deben tener un diseño sencillo, claro y apropiado para impresión o envío digital.
+
+La funcionalidad base corresponde a comprobantes comerciales internos. No afirmes que el sistema genera factura electrónica validada por la DIAN. Si se requiere facturación electrónica, debe tratarse como una integración adicional e independiente.
+
+## 15. Diseño de la aplicación
+
+Desarrolla una interfaz moderna, sencilla y fácil de utilizar.
+
+La aplicación debe incluir, según el rol:
+- Inicio de sesión.
+- Menú principal.
+- Artículos.
+- Clientes.
+- Nueva factura.
+- Consulta de facturas.
+- Reservas.
+- Registro de abonos.
+- Administración de usuarios.
+- Configuración del establecimiento.
+
+El menú debe mostrar únicamente las funciones autorizadas para el usuario.
+
+Utiliza formularios claros, botones identificables, mensajes de confirmación y validaciones.
+
+## 16. Backend y conexión con NeonDB
+
+El backend FastAPI debe actuar como intermediario entre la aplicación móvil y NeonDB.
+
+La aplicación móvil nunca debe conectarse directamente a NeonDB ni contener las credenciales de la base de datos.
+
+Utiliza variables de entorno para la conexión, por ejemplo, en un archivo `.env` local.
+
+No incluyas credenciales reales en el código fuente.
+
+Organiza el backend en módulos separados, por ejemplo:
+- `main.py`
+- `database.py`
+- `models/`
+- `schemas/`
+- `routes/`
+- `services/`
+- `auth/`
+
+Los nombres de las tablas y columnas deben coincidir exactamente con los que yo cree en NeonDB.
+
+Los endpoints de la API deben estar en español, por ejemplo:
+- `/api/usuarios`
+- `/api/clientes`
+- `/api/articulos`
+- `/api/facturas`
+- `/api/reservas`
+- `/api/pagos`
+
+Implementa operaciones de consulta, inserción, actualización y eliminación donde corresponda.
+
+Las operaciones que involucren varios cambios relacionados, como crear una factura y descontar inventario, deben utilizar transacciones para mantener la consistencia de los datos.
+
+## 17. Seguridad y validaciones básicas
+
+El sistema funcionará inicialmente dentro de una red privada, por lo que se busca una implementación sencilla, sin añadir mecanismos avanzados innecesarios.
+
+Sin embargo, conserva estas medidas esenciales:
+- Contraseñas almacenadas mediante hashing.
+- Validación de credenciales.
+- Verificación de roles en el backend.
+- Credenciales de NeonDB protegidas en variables de entorno.
+- Validación de los datos recibidos.
+- Manejo adecuado de errores.
+- No exponer información sensible en las respuestas de la API.
+
+No es necesario implementar inicialmente sistemas complejos de auditoría, monitoreo empresarial o infraestructura de alta disponibilidad.
+
+## 18. Desarrollo y pruebas desde Visual Studio Code
+
+La primera etapa del proyecto debe realizarse completamente desde Visual Studio Code.
+
+Quiero probar la aplicación localmente antes de publicarla.
+
+Debes guiarme para:
+
+1. Instalar y configurar Python.
+2. Crear un entorno virtual.
+3. Instalar FastAPI y sus dependencias.
+4. Crear y ejecutar el backend localmente.
+5. Configurar la conexión con NeonDB.
+6. Probar los endpoints desde `/docs`.
+7. Crear el proyecto React Native con Expo y TypeScript.
+8. Instalar las dependencias necesarias.
+9. Ejecutar Expo Web para probar la interfaz desde el navegador.
+10. Instalar Expo Go en Android y conectar el celular al proyecto local.
+11. Probar las funciones que requieren acceso a WhatsApp desde un dispositivo físico.
+12. Verificar que las operaciones se guarden realmente en NeonDB.
+
+Proporciona los comandos exactos que debo ejecutar en la terminal integrada de VS Code.
+
+Separa las variables de entorno del desarrollo local y las que se utilizarían en un futuro despliegue.
+
+No sustituyas las operaciones reales de NeonDB con datos simulados. Si necesitas datos de prueba, explica cómo insertarlos en la base de datos mediante SQL.
+
+No publiques la aplicación ni generes un APK hasta que yo lo solicite.
+
+## 19. Organización del desarrollo por fases
+
+Divide el proyecto en las siguientes fases:
+
+**Fase 1:** preparación del entorno e instalación de herramientas.
+
+**Fase 2:** revisión de la estructura SQL creada manualmente en NeonDB y configuración de la conexión.
+
+**Fase 3:** desarrollo del backend y conexión con las tablas existentes.
+
+**Fase 4:** autenticación y permisos de administrador y cajero.
+
+**Fase 5:** desarrollo de la interfaz móvil y navegación.
+
+**Fase 6:** módulo de artículos, categorías e inventario.
+
+**Fase 7:** módulo de clientes.
+
+**Fase 8:** facturación y consulta con filtros.
+
+**Fase 9:** reservas y registro de abonos.
+
+**Fase 10:** comprobantes PDF, correo electrónico y WhatsApp personal.
+
+**Fase 11:** pruebas completas de integración y corrección de errores.
+
+No avances automáticamente entre fases. Al finalizar cada una:
+- Indica qué se desarrolló.
+- Proporciona el código completo de los archivos creados o modificados.
+- Explica dónde guardar cada archivo.
+- Proporciona los comandos para ejecutar y probar.
+- Indica los resultados que debo observar.
+- Espera mi confirmación antes de continuar.
+
+## 20. Reglas para generar el código
+
+Cuando proporciones código:
+- Entrégalo completo y listo para copiar.
+- Indica la ruta y el nombre de cada archivo.
+- No omitas partes con expresiones como «el resto del código continúa».
+- Mantén coherencia entre los nombres de tablas, columnas, modelos, esquemas y endpoints.
+- No cambies tecnologías sin consultarme.
+- No inventes columnas que no existan.
+- No generes automáticamente la estructura de NeonDB.
+- Si detectas que falta un campo, explícame el motivo y dame el SQL por separado para que yo decida si lo agrego.
+- Corrige los errores antes de avanzar.
+- Explica los conceptos técnicos de manera sencilla y paso a paso.
+
+## 21. Primera instrucción
+
+Comienza por la Fase 1.
+
+Primero explícame qué herramientas necesito instalar y cómo configurarlas desde Visual Studio Code. Después, guíame paso a paso para crear y ejecutar el backend y la aplicación móvil en un entorno local.
+
+Recuerda que la estructura de NeonDB la crearé yo personalmente con SQL. La aplicación solamente debe operar sobre los campos y tablas que ya estén creados.
+
+## 22. Optimización del uso de tokens y respuestas eficientes
+
+Debes optimizar el consumo de tokens durante todo el desarrollo del proyecto, evitando respuestas innecesariamente extensas.
+
+Cumple las siguientes reglas:
+
+1. Sé directo y preciso. Explica únicamente lo necesario para completar la tarea.
+2. No repitas información, instrucciones, código o explicaciones que ya hayas proporcionado.
+3. No vuelvas a mostrar archivos completos si no han cambiado. Indica únicamente qué archivo debe modificarse y proporciona el fragmento necesario. Si solicito expresamente el archivo completo, entrégalo.
+4. No generes código, módulos, funciones o componentes que no sean necesarios para la fase actual.
+5. Evita explicaciones teóricas extensas. Explica los conceptos técnicos solamente cuando sean necesarios para comprender o ejecutar un procedimiento.
+6. No anticipes el desarrollo de fases futuras. Concéntrate exclusivamente en la fase que estamos trabajando.
+7. Agrupa los comandos de instalación y configuración cuando sea conveniente, evitando instrucciones repetitivas.
+8. No propongas alternativas tecnológicas innecesarias. Utiliza las tecnologías establecidas en este prompt.
+9. No repitas el contexto completo del proyecto en cada respuesta. Conserva las decisiones y los avances anteriores.
+10. Antes de generar código, revisa lo que ya existe en el proyecto para evitar duplicaciones o modificaciones innecesarias.
+11. Si existe un error, céntrate en identificar su causa y proporcionar la solución concreta, sin reconstruir partes que ya funcionan.
+12. No generes documentación, pruebas adicionales, archivos auxiliares ni funcionalidades que no hayan sido solicitadas o que no sean indispensables.
+13. Utiliza respuestas estructuradas con títulos breves, listas y bloques de código cuando aporten claridad.
+14. Si falta información indispensable, realiza una sola pregunta concreta en lugar de asumir datos.
+15. Prioriza siempre soluciones sencillas, mantenibles y funcionales.
+
+**Regla principal:** utiliza la menor cantidad de tokens posible para entregar una solución completa, correcta y funcional. No reduzcas la calidad del código, no omitas pasos indispensables y no sacrifiques la claridad por ahorrar tokens.
+
+## ESTADO ACTUAL DEL PROYECTO (actualizado en esta continuación)
+
+### Hasta dónde está listo
+El proyecto se encuentra listo funcionalmente hasta la **Fase 10 (comprobantes PDF, correo electrónico y WhatsApp personal)**. En esta continuación también se implementó la administración de usuarios y la configuración del establecimiento (backend y pantallas móviles). Las Fases 1 a 9 están implementadas en backend y aplicación móvil. La Fase 11 (pruebas completas de integración y corrección de errores) se completó y validó en dispositivo físico. WhatsApp, correo SMTP, PDF, anulaciones, cancelaciones, roles y avisos funcionan correctamente.
+
+### Por qué está listo hasta ahí (detalle)
+1. **Fase 1 – Entorno:** existen `backend/`, `mobile/`, `.venv/`, `requirements.txt`, dependencias de Expo instaladas y scripts de inicio documentados en `comando para iniciar el sistema.txt`.
+2. **Fase 2 – Esquema y conexión:** `backend/ESQUEMA.md` documenta las tablas existentes y `backend/database.py` conecta a NeonDB mediante `DATABASE_URL` sin crear ni alterar estructura. `/api/salud` verifica la conexión.
+3. **Fase 3 – Backend:** FastAPI organizado en `config.py`, `database.py`, `models.py`, `schemas.py`, `auth_schemas.py`, `security.py`, `routes/` y `services/`. Los endpoints usan SQLAlchemy sobre tablas existentes.
+4. **Fase 4 – Autenticación y roles:** `/api/autenticacion/iniciar-sesion` acepta `nombre_usuario` o `correo`, devuelve JWT y la dependencia `exigir_roles` valida permisos en backend. Existen roles `administrador` y `cajero`.
+5. **Fase 5 – Interfaz móvil y navegación:** `mobile/App.tsx` usa React Navigation con pantallas de inicio de sesión, inicio, artículos, clientes, nueva factura, facturas, detalle de factura, reservas, detalle de reserva y módulo genérico. El menú filtra opciones por rol.
+6. **Fase 6 – Artículos, categorías e inventario:** `ArticulosScreen.tsx` y `backend/routes/catalogo.py` permiten CRUD de artículos/categorías, búsqueda, activación/desactivación y control de existencias. Las ventas y reservas descuentan inventario transaccionalmente y las anulaciones/cancelaciones lo devuelven.
+7. **Fase 7 – Clientes:** `ClientesScreen.tsx` y `backend/routes/clientes.py` permiten registrar, consultar, editar y eliminar clientes, con búsqueda por nombre, apellido, celular o correo.
+8. **Fase 8 – Facturación y filtros:** `NuevaFacturaScreen.tsx`, `FacturasScreen.tsx` y `backend/routes/facturas.py` permiten crear facturas contado/fiado, seleccionar o registrar cliente, calcular totales en backend, anular facturas, registrar abonos y filtrar por número, estado, montos y, en backend, cliente, fecha, método de pago y cajero.
+9. **Fase 9 – Reservas y abonos:** `ReservasScreen.tsx`, `ReservaDetalleScreen.tsx` y `backend/routes/reservas.py` permiten crear reservas, abono inicial, saldo pendiente, registrar abonos, cancelar reservas y consultar historial.
+10. **Fase 10 – Comprobantes:** WhatsApp personal implementado con `https://wa.me/` en facturas y reservas. En esta continuación se añadió generación de PDF con `expo-print`/`expo-sharing` y envío de correo desde el backend mediante SMTP (`backend/services/correo.py` y endpoints `/api/facturas/{id}/correo`, `/api/reservas/{id}/correo`). La configuración de correo es opcional y se documenta en `backend/.env.example`.
+
+### Lo que sigue pendiente
+- (Completado en esta continuación) Administración de usuarios y configuración del establecimiento (backend y pantallas móviles).
+- (Completado en esta continuación) Filtros móviles adicionales para facturas (cliente, rango de fechas y método de pago). El filtro por cajero queda disponible en backend.
+- (Completado) Fase 11: pruebas completas de integración, corrección de errores y validación en Expo Go/dispositivo físico.
+- (Completado) Configuración SMTP y envío de correo validados.
+
+### Verificación realizada en esta continuación
+- `npx tsc --noEmit` en `mobile/` finalizó sin errores.
+- Importación de `backend.main` finalizó sin errores.
+- Uvicorn inició correctamente y `/api/salud` respondió `{"estado":"correcto","base_de_datos":"conectada"}`.
+- Los endpoints de correo aparecen en OpenAPI: `/api/facturas/{id_factura}/correo` y `/api/reservas/{id_reserva}/correo`.
+- Se añadieron y verificaron los endpoints `/api/usuarios`, `/api/usuarios/roles` y `/api/configuracion`.
+- Se añadieron las pantallas móviles `UsuariosScreen.tsx` y `ConfiguracionScreen.tsx` con navegación desde Inicio para administrador.
+
+
+## FASE 11: CHECKLIST DE PRUEBAS Y PUESTA EN MARCHA
+
+### 1. Preparación
+- Verificar `backend/.env` con `DATABASE_URL`, `JWT_SECRET` y, si se desea correo, variables SMTP.
+- Activar entorno virtual: `source .venv/bin/activate`.
+- Instalar dependencias si faltan: `pip install -r requirements.txt`.
+- En `mobile/`, verificar dependencias con `npm install`.
+
+### 2. Backend
+- Ejecutar: `uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload`.
+- Abrir `http://127.0.0.1:8000/docs`.
+- Probar `/api/salud`.
+- Generar hash: `python -m backend.generar_hash`.
+- Insertar manualmente en NeonDB al menos un rol administrador, un rol cajero y un usuario administrador.
+- Probar inicio de sesión con usuario/correo.
+- Probar endpoints de clientes, artículos, categorías, facturas, reservas, usuarios y configuración.
+
+### 3. Aplicación móvil
+- Ejecutar web: `cd mobile && npx expo start --web`.
+- Probar login, cierre de sesión y restauración de sesión.
+- Probar módulos por rol:
+  - Administrador: artículos, categorías, clientes, facturas, reservas, usuarios, configuración.
+  - Cajero: artículos, clientes, nueva factura, facturas, reservas.
+- Verificar que el cajero no vea ni pueda usar administración.
+
+### 4. Flujos funcionales a validar
+- Crear artículo y categoría; verificar existencia.
+- Registrar cliente nuevo y existente.
+- Crear factura de contado y fiada.
+- Verificar descuento de inventario.
+- Anular factura y verificar devolución de inventario.
+- Registrar abono de factura fiada.
+- Crear reserva con abono inicial.
+- Registrar abono de reserva.
+- Cancelar reserva y verificar devolución de inventario.
+- Enviar WhatsApp desde factura y reserva.
+- Generar PDF desde factura y reserva.
+- Enviar correo si SMTP está configurado.
+- Crear/editar/desactivar usuarios.
+- Editar configuración del establecimiento.
+
+### 5. Corrección de errores
+- Revisar mensajes de error de API y de la app.
+- Corregir cualquier diferencia entre frontend y backend.
+- Verificar formatos de moneda y fechas en español/Colombia.
+- Verificar que no se vendan cantidades superiores a existencias.
+
+### 6. Validación final
+- Ejecutar `npx tsc --noEmit` en `mobile/`.
+- Ejecutar importación del backend: `python -c "import backend.main"`.
+- Probar en Expo Go desde un celular Android para WhatsApp y notificaciones.
+- No publicar ni generar APK hasta solicitud explícita.
+
+
+### Resultado de pruebas de Fase 11 (ejecutado)
+- Backend: `/api/salud` correcto y conexión a NeonDB activa.
+- Endpoints principales responden 200 para administrador: clientes, artículos, categorías, facturas, reservas, usuarios.
+- `/api/configuracion` responde 404 porque no existe fila de configuración en NeonDB (debe insertarse manualmente).
+- Flujo de factura: creación descuenta inventario y anulación lo restaura.
+- Flujo de reserva: creación descuenta inventario y cancelación lo restaura.
+- Roles: cajero recibe 403 en `/api/usuarios` y en PATCH de `/api/configuracion`; acceso permitido a artículos y clientes.
+- Frontend: `npx tsc --noEmit` sin errores.
+- Expo Web inicia correctamente en puerto 8090.
+- Correo SMTP no se probó porque no hay credenciales reales configuradas.

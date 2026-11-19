@@ -1,0 +1,5 @@
+terminal 1: 
+cd "/home/angel/Documentos/aplicacion de facturacion/mobile"   
+npx expo start --web --lan
+terminal 2: 
+uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
