@@ -18,10 +18,17 @@ from ..services.correo import correo_configurado, enviar_correo
 router = APIRouter(prefix="/api/facturas", tags=["Facturación"])
 
 
-def _resumen_factura(factura: Factura, sesion: Session) -> dict[str, object]:
-    pagos = sesion.scalars(select(Pago).where(Pago.id_factura == factura.id_factura)).all()
+def _resumen_factura(
+    factura: Factura,
+    sesion: Session,
+    pagos: list[Pago] | None = None,
+    detalles: list[DetalleFactura] | None = None,
+) -> dict[str, object]:
+    if pagos is None:
+        pagos = list(sesion.scalars(select(Pago).where(Pago.id_factura == factura.id_factura)).all())
+    if detalles is None:
+        detalles = list(sesion.scalars(select(DetalleFactura).where(DetalleFactura.id_factura == factura.id_factura)).all())
     total_abonado = sum((pago.monto for pago in pagos), Decimal("0.00"))
-    detalles = sesion.scalars(select(DetalleFactura).where(DetalleFactura.id_factura == factura.id_factura)).all()
     return {
         "id_factura": factura.id_factura,
         "numero_factura": factura.numero_factura,
@@ -183,7 +190,25 @@ def listar_facturas(
         consulta = consulta.where(Factura.id_usuario == id_usuario)
     if metodo_pago:
         consulta = consulta.where(exists(select(Pago.id_pago).where(Pago.id_factura == Factura.id_factura, Pago.metodo_pago == metodo_pago)))
-    return [_resumen_factura(factura, sesion) for factura in sesion.scalars(consulta).unique().all()]
+    facturas = list(sesion.scalars(consulta).unique().all())
+    if not facturas:
+        return []
+    ids = [factura.id_factura for factura in facturas]
+    pagos_por_factura: dict[int, list[Pago]] = {factura_id: [] for factura_id in ids}
+    for pago in sesion.scalars(select(Pago).where(Pago.id_factura.in_(ids))).all():
+        pagos_por_factura.setdefault(pago.id_factura, []).append(pago)
+    detalles_por_factura: dict[int, list[DetalleFactura]] = {factura_id: [] for factura_id in ids}
+    for detalle in sesion.scalars(select(DetalleFactura).where(DetalleFactura.id_factura.in_(ids))).all():
+        detalles_por_factura.setdefault(detalle.id_factura, []).append(detalle)
+    return [
+        _resumen_factura(
+            factura,
+            sesion,
+            pagos=pagos_por_factura.get(factura.id_factura, []),
+            detalles=detalles_por_factura.get(factura.id_factura, []),
+        )
+        for factura in facturas
+    ]
 
 
 @router.post("", response_model=FacturaRespuesta, status_code=status.HTTP_201_CREATED)

@@ -18,10 +18,26 @@ from ..services.correo import correo_configurado, enviar_correo
 router = APIRouter(prefix="/api/reservas", tags=["Reservas"])
 
 
-def _detalle_reserva(reserva: Reserva, sesion: Session) -> dict[str, object]:
-    cliente = sesion.get(Cliente, reserva.id_cliente)
-    detalles = sesion.execute(select(DetalleReserva, Articulo.nombre).join(Articulo, DetalleReserva.id_articulo == Articulo.id_articulo).where(DetalleReserva.id_reserva == reserva.id_reserva).order_by(DetalleReserva.id_detalle_reserva)).all()
-    pagos = sesion.scalars(select(Pago).where(Pago.id_reserva == reserva.id_reserva).order_by(Pago.fecha_pago)).all()
+def _detalle_reserva(
+    reserva: Reserva,
+    sesion: Session,
+    cliente: Cliente | None = None,
+    detalles: list[tuple[DetalleReserva, str]] | None = None,
+    pagos: list[Pago] | None = None,
+) -> dict[str, object]:
+    if cliente is None:
+        cliente = sesion.get(Cliente, reserva.id_cliente)
+    if detalles is None:
+        detalles = sesion.execute(
+            select(DetalleReserva, Articulo.nombre)
+            .join(Articulo, DetalleReserva.id_articulo == Articulo.id_articulo)
+            .where(DetalleReserva.id_reserva == reserva.id_reserva)
+            .order_by(DetalleReserva.id_detalle_reserva)
+        ).all()
+    if pagos is None:
+        pagos = list(sesion.scalars(select(Pago).where(Pago.id_reserva == reserva.id_reserva).order_by(Pago.fecha_pago)).all())
+    else:
+        pagos = sorted(pagos, key=lambda pago: pago.fecha_pago)
     return {
         "id_reserva": reserva.id_reserva, "numero_reserva": reserva.numero_reserva, "id_cliente": reserva.id_cliente,
         "nombre_cliente": f"{cliente.nombre} {cliente.apellido or ''}".strip(), "celular_cliente": cliente.celular, "id_usuario": reserva.id_usuario,
@@ -45,7 +61,32 @@ def listar_reservas(
     if cliente:
         patron = f"%{cliente}%"
         consulta = consulta.join(Cliente, Reserva.id_cliente == Cliente.id_cliente).where(or_(Cliente.nombre.ilike(patron), Cliente.apellido.ilike(patron), Cliente.correo.ilike(patron), Cliente.celular.ilike(patron)))
-    return [_detalle_reserva(reserva, sesion) for reserva in sesion.scalars(consulta).unique().all()]
+    reservas = list(sesion.scalars(consulta).unique().all())
+    if not reservas:
+        return []
+    ids = [reserva.id_reserva for reserva in reservas]
+    clientes_por_id = {reserva.id_cliente: sesion.get(Cliente, reserva.id_cliente) for reserva in reservas}
+    detalles_por_reserva: dict[int, list[tuple[DetalleReserva, str]]] = {reserva_id: [] for reserva_id in ids}
+    for detalle, nombre in sesion.execute(
+        select(DetalleReserva, Articulo.nombre)
+        .join(Articulo, DetalleReserva.id_articulo == Articulo.id_articulo)
+        .where(DetalleReserva.id_reserva.in_(ids))
+        .order_by(DetalleReserva.id_detalle_reserva)
+    ).all():
+        detalles_por_reserva.setdefault(detalle.id_reserva, []).append((detalle, nombre))
+    pagos_por_reserva: dict[int, list[Pago]] = {reserva_id: [] for reserva_id in ids}
+    for pago in sesion.scalars(select(Pago).where(Pago.id_reserva.in_(ids))).all():
+        pagos_por_reserva.setdefault(pago.id_reserva, []).append(pago)
+    return [
+        _detalle_reserva(
+            reserva,
+            sesion,
+            cliente=clientes_por_id.get(reserva.id_cliente),
+            detalles=detalles_por_reserva.get(reserva.id_reserva, []),
+            pagos=pagos_por_reserva.get(reserva.id_reserva, []),
+        )
+        for reserva in reservas
+    ]
 
 
 @router.get("/{id_reserva}", response_model=ReservaDetalleRespuesta)

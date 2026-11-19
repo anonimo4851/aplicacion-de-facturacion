@@ -601,3 +601,9 @@ El proyecto se encuentra listo funcionalmente hasta la **Fase 10 (comprobantes P
 - Frontend: `npx tsc --noEmit` sin errores.
 - Expo Web inicia correctamente en puerto 8090.
 - Correo SMTP no se probó porque no hay credenciales reales configuradas.
+
+
+### Optimización de backend (antes de despliegue)
+- Se eliminó el problema N+1 en `/api/facturas` y `/api/reservas` mediante consultas masivas agrupadas.
+- Se agregó middleware GZip para comprimir respuestas.
+- Connection pooling ya estaba habilitado con `pool_pre_ping=True`.
