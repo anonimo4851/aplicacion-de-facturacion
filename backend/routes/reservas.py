@@ -52,6 +52,8 @@ def _detalle_reserva(
 def listar_reservas(
     estado: str | None = Query(default=None, max_length=30),
     cliente: str | None = Query(default=None, max_length=150),
+    limite: int = Query(default=50, ge=1, le=200),
+    desplazamiento: int = Query(default=0, ge=0),
     sesion: Session = Depends(obtener_sesion),
     usuario: Usuario = Depends(exigir_roles("administrador", "cajero")),
 ) -> list[dict[str, object]]:
@@ -61,6 +63,7 @@ def listar_reservas(
     if cliente:
         patron = f"%{cliente}%"
         consulta = consulta.join(Cliente, Reserva.id_cliente == Cliente.id_cliente).where(or_(Cliente.nombre.ilike(patron), Cliente.apellido.ilike(patron), Cliente.correo.ilike(patron), Cliente.celular.ilike(patron)))
+    consulta = consulta.limit(limite).offset(desplazamiento)
     reservas = list(sesion.scalars(consulta).unique().all())
     if not reservas:
         return []

@@ -1,19 +1,21 @@
 """Inicio y consulta de sesión."""
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..auth_schemas import InicioSesion, TokenRespuesta
 from ..database import obtener_sesion
 from ..models import Rol, Usuario
+from ..rate_limit import limiter
 from ..security import autenticar_usuario, crear_token, obtener_usuario_actual
 
 router = APIRouter(prefix="/api/autenticacion", tags=["Autenticación"])
 
 
 @router.post("/iniciar-sesion", response_model=TokenRespuesta)
-def iniciar_sesion(datos: InicioSesion, sesion: Session = Depends(obtener_sesion)) -> TokenRespuesta:
+@limiter.limit("5/minute")
+def iniciar_sesion(request: Request, datos: InicioSesion, sesion: Session = Depends(obtener_sesion)) -> TokenRespuesta:
     usuario = autenticar_usuario(datos.identificador, datos.contrasena, sesion)
     if usuario is None:
         raise HTTPException(

@@ -1,8 +1,16 @@
 """Punto de entrada de la API de facturación."""
 
-from fastapi import FastAPI
+import time
+from collections import defaultdict
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import JSONResponse
+from starlette.middleware.base import BaseHTTPMiddleware
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+
+from .rate_limit import limiter
 
 from .config import obtener_configuracion
 from .database import comprobar_conexion
@@ -18,6 +26,29 @@ from .routes.usuarios import router as usuarios_router
 configuracion = obtener_configuracion()
 origenes = [origen.strip() for origen in configuracion.permitir_origenes.split(",")]
 
+
+class RateLimitMiddleware(BaseHTTPMiddleware):
+    """Limita solicitudes por IP para proteger la API."""
+
+    def __init__(self, app, max_requests: int = 120, window_seconds: int = 60):
+        super().__init__(app)
+        self.max_requests = max_requests
+        self.window_seconds = window_seconds
+        self._requests: dict[str, list[float]] = defaultdict(list)
+
+    async def dispatch(self, request: Request, call_next):
+        ip = request.client.host if request.client else "desconocido"
+        ahora = time.time()
+        inicio_ventana = ahora - self.window_seconds
+        self._requests[ip] = [t for t in self._requests[ip] if t > inicio_ventana]
+        if len(self._requests[ip]) >= self.max_requests:
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Demasiadas solicitudes. Intente de nuevo en unos segundos."},
+            )
+        self._requests[ip].append(ahora)
+        return await call_next(request)
+
 app = FastAPI(
     title="API de facturación e inventario",
     description="API en español para operar sobre tablas existentes en NeonDB.",
@@ -31,7 +62,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.state.limiter = limiter
+app.add_middleware(RateLimitMiddleware, max_requests=120, window_seconds=60)
 app.add_middleware(GZipMiddleware, minimum_size=1000)
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 app.include_router(clientes_router)
 app.include_router(catalogo_router)

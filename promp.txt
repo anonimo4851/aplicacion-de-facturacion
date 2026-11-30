@@ -503,6 +503,63 @@ Cumple las siguientes reglas:
 14. Si falta información indispensable, realiza una sola pregunta concreta en lugar de asumir datos.
 15. Prioriza siempre soluciones sencillas, mantenibles y funcionales.
 
+23. ESTÁNDARES DE CALIDAD Y EXPERIENCIA PROFESIONAL
+
+El objetivo es que la aplicación tenga la calidad visual y funcional de un software comercial de punto de venta (POS).
+
+Diseño y experiencia de usuario
+
+Mantener una identidad visual uniforme en todas las pantallas.
+
+Implementar temas claro y oscuro.
+
+Utilizar animaciones sutiles y transiciones fluidas.
+
+Incorporar indicadores de carga, estados vacíos y mensajes de error personalizados.
+
+Evitar botones, formularios o elementos visuales inconsistentes.
+
+Optimizar la interfaz para celulares y tablets.
+
+Mantener una navegación sencilla e intuitiva.
+
+Calidad operativa
+
+Evitar registros duplicados por pulsaciones repetidas.
+
+Validar todas las operaciones comerciales en el backend.
+
+Controlar las operaciones simultáneas sobre el inventario.
+
+Implementar paginación en consultas extensas.
+
+Manejar correctamente los errores de conexión.
+
+Mantener consistencia entre facturas, pagos, reservas e inventario.
+
+Administración
+
+Incorporar historial de modificaciones y operaciones importantes.
+
+Permitir exportar información a formatos CSV o Excel.
+
+Implementar alertas configurables de existencias bajas.
+
+Facilitar la recuperación de registros cuando sea técnicamente posible.
+
+Reglas de desarrollo
+
+No modificar tecnologías ni estructura existente sin autorización.
+
+No crear tablas o columnas automáticamente en NeonDB.
+
+Antes de agregar una funcionalidad, revisar si ya existe algo equivalente.
+
+No sacrificar el rendimiento por efectos visuales.
+
+Implementar y probar cada mejora individualmente.
+
+Mantener compatibilidad con las funciones existentes.
 **Regla principal:** utiliza la menor cantidad de tokens posible para entregar una solución completa, correcta y funcional. No reduzcas la calidad del código, no omitas pasos indispensables y no sacrifiques la claridad por ahorrar tokens.
 
 ## ESTADO ACTUAL DEL PROYECTO (actualizado en esta continuación)
@@ -607,3 +664,241 @@ El proyecto se encuentra listo funcionalmente hasta la **Fase 10 (comprobantes P
 - Se eliminó el problema N+1 en `/api/facturas` y `/api/reservas` mediante consultas masivas agrupadas.
 - Se agregó middleware GZip para comprimir respuestas.
 - Connection pooling ya estaba habilitado con `pool_pre_ping=True`.
+
+
+### Rediseño visual (profesional)
+- Se creó `mobile/src/theme.ts` con paleta, espaciado, radios y tipografía.
+- Se crearon componentes reutilizables: `Button`, `Card`, `Input`, `Badge`, `EmptyState`, `ScreenHeader`.
+- Se agregaron iconos con `@expo/vector-icons`.
+- Se remodelaron pantallas: Login, Inicio, Artículos, Clientes, Facturas, Nueva factura, Reservas, Detalle de factura, Detalle de reserva, Usuarios y Configuración.
+- Se mejoró jerarquía visual, tarjetas, badges de estado, empty states y formularios.
+
+
+## DOCUMENTACIÓN COMPLETA DEL PROYECTO (ESTADO ACTUAL)
+
+Esta sección documenta la creación y modificación de la aplicación sin alterar las instrucciones principales anteriores.
+
+### 1. Estructura general del proyecto
+
+```
+aplicacion de facturacion/
+├── backend/                 # API FastAPI
+│   ├── main.py              # Punto de entrada y registro de routers
+│   ├── config.py            # Configuración por variables de entorno
+│   ├── database.py          # Conexión a NeonDB (sin crear estructura)
+│   ├── models.py            # Modelos SQLAlchemy de tablas existentes
+│   ├── schemas.py           # Esquemas Pydantic de negocio
+│   ├── auth_schemas.py      # Esquemas de autenticación y usuarios
+│   ├── security.py          # Hashing Argon2 y JWT
+│   ├── generar_hash.py      # Utilidad para generar hashes
+│   ├── ESQUEMA.md           # Documentación del esquema de NeonDB
+│   ├── README.md            # Instrucciones del backend
+│   ├── .env                 # Variables locales (no se versiona)
+│   ├── .env.example         # Plantilla de variables
+│   ├── routes/              # Endpoints HTTP
+│   │   ├── auth.py
+│   │   ├── catalogo.py
+│   │   ├── clientes.py
+│   │   ├── configuracion.py
+│   │   ├── facturas.py
+│   │   ├── reservas.py
+│   │   └── usuarios.py
+│   └── services/
+│       └── correo.py        # Envío SMTP
+├── mobile/                  # App React Native / Expo
+│   ├── App.tsx              # Navegación y sesión
+│   ├── app.json             # Configuración Expo
+│   ├── package.json         # Dependencias
+│   ├── src/
+│   │   ├── config.ts        # URL base de la API
+│   │   ├── storage.ts       # Almacenamiento seguro de sesión
+│   │   ├── theme.ts         # Paleta, espaciado, tipografía
+│   │   ├── types.ts         # Tipos TypeScript
+│   │   ├── components/      # Componentes reutilizables
+│   │   │   ├── Badge.tsx
+│   │   │   ├── Button.tsx
+│   │   │   ├── Card.tsx
+│   │   │   ├── EmptyState.tsx
+│   │   │   ├── Input.tsx
+│   │   │   └── ScreenHeader.tsx
+│   │   └── screens/         # Pantallas
+│   │       ├── ArticulosScreen.tsx
+│   │       ├── ClientesScreen.tsx
+│   │       ├── ConfiguracionScreen.tsx
+│   │       ├── FacturaDetalleScreen.tsx
+│   │       ├── FacturasScreen.tsx
+│   │       ├── InicioScreen.tsx
+│   │       ├── LoginScreen.tsx
+│   │       ├── ModuloScreen.tsx
+│   │       ├── NuevaFacturaScreen.tsx
+│   │       ├── ReservaDetalleScreen.tsx
+│   │       ├── ReservasScreen.tsx
+│   │       └── UsuariosScreen.tsx
+│   └── assets/              # Iconos e imágenes
+├── requirements.txt         # Dependencias Python
+├── .env                     # Variables locales (no se versiona)
+├── .env.example             # Plantilla (en backend)
+├── promp.txt                # Prompt maestro y documentación
+├── ideas_futuras.txt        # Ideas futuras
+├── iniciar_local.sh         # Script para iniciar backend + web
+├── publicar.sh              # Script para publicar backend + web
+└── comando para iniciar el sistema.txt
+```
+
+### 2. Backend (FastAPI)
+
+#### 2.1. Configuración
+- Archivo: `backend/config.py`
+- Variables: `DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRACION_MINUTOS`, `ENTORNO`, `PERMITIR_ORIGENES`, `CORREO_REMITENTE`, `SMTP_HOST`, `SMTP_PUERTO`, `SMTP_USUARIO`, `SMTP_CONTRASENA`, `SMTP_USAR_TLS`.
+- No ejecuta migraciones ni crea tablas.
+
+#### 2.2. Base de datos
+- Archivo: `backend/database.py`
+- Motor SQLAlchemy con `pool_pre_ping=True`.
+- Sesión por solicitud mediante `obtener_sesion`.
+- Verificación de conexión: `comprobar_conexion()`.
+
+#### 2.3. Modelos
+- Archivo: `backend/models.py`
+- Representan tablas existentes: `roles`, `usuarios`, `clientes`, `categorias`, `articulos`, `facturas`, `detalles_factura`, `reservas`, `detalles_reserva`, `pagos`, `movimientos_inventario`, `registros_notificaciones`, `configuracion_establecimiento`.
+
+#### 2.4. Seguridad
+- Archivo: `backend/security.py`
+- Hashing de contraseñas con Argon2 (`pwdlib`).
+- Autenticación JWT con expiración configurable.
+- Dependencia `obtener_usuario_actual` valida el token.
+- Dependencia `exigir_roles` valida roles en backend.
+
+#### 2.5. Endpoints
+
+**Sistema**
+- `GET /api/salud` — verifica conexión a NeonDB.
+
+**Autenticación**
+- `POST /api/autenticacion/iniciar-sesion` — acepta `nombre_usuario` o `correo`.
+- `GET /api/autenticacion/yo` — devuelve el usuario autenticado y su rol.
+
+**Categorías**
+- `GET /api/categorias` — solo administrador.
+- `POST /api/categorias` — crear.
+- `PATCH /api/categorias/{id}` — actualizar.
+- `DELETE /api/categorias/{id}` — desactivar.
+
+**Artículos**
+- `GET /api/articulos` — buscar, filtrar por categoría y estado.
+- `POST /api/articulos` — crear (administrador).
+- `PATCH /api/articulos/{id}` — actualizar (administrador).
+- `DELETE /api/articulos/{id}` — desactivar (administrador).
+
+**Clientes**
+- `GET /api/clientes` — buscar por nombre, apellido, celular o correo.
+- `POST /api/clientes` — crear.
+- `GET /api/clientes/{id}` — consultar.
+- `PATCH /api/clientes/{id}` — actualizar.
+- `DELETE /api/clientes/{id}` — eliminar (administrador).
+
+**Facturas**
+- `GET /api/facturas` — filtros: número, cliente, fechas, montos, estado, método de pago, usuario.
+- `POST /api/facturas` — crear factura contado o fiada.
+- `GET /api/facturas/{id}` — detalle completo.
+- `POST /api/facturas/{id}/abonos` — registrar abono.
+- `DELETE /api/facturas/{id}` — anular (administrador).
+- `POST /api/facturas/{id}/correo` — enviar comprobante por correo.
+
+**Reservas**
+- `GET /api/reservas` — filtros: estado, cliente.
+- `POST /api/reservas` — crear reserva con abono inicial.
+- `GET /api/reservas/{id}` — detalle completo.
+- `POST /api/reservas/{id}/abonos` — registrar abono.
+- `DELETE /api/reservas/{id}` — cancelar.
+- `POST /api/reservas/{id}/correo` — enviar comprobante por correo.
+
+**Usuarios**
+- `GET /api/usuarios` — listar (administrador).
+- `POST /api/usuarios` — crear (administrador).
+- `PATCH /api/usuarios/{id}` — actualizar (administrador).
+- `DELETE /api/usuarios/{id}` — desactivar (administrador).
+- `GET /api/usuarios/roles` — listar roles (administrador).
+
+**Configuración**
+- `GET /api/configuracion` — consultar establecimiento.
+- `PATCH /api/configuracion` — actualizar (administrador).
+
+#### 2.6. Servicios
+- `backend/services/correo.py`: envío SMTP con `smtplib`, soporte TLS, configuración por variables de entorno.
+
+### 3. Frontend (React Native / Expo)
+
+#### 3.1. Navegación
+- Archivo: `mobile/App.tsx`
+- Usa React Navigation (stack).
+- Restaura sesión con `/api/autenticacion/yo`.
+- Rutas: Inicio, Articulos, Clientes, Usuarios, Configuracion, Factura, Facturas, FacturaDetalle, Reservas, ReservaDetalle, Modulo.
+
+#### 3.2. Tema y componentes
+- `mobile/src/theme.ts`: colores, espaciado, radios, tipografía.
+- Componentes reutilizables en `mobile/src/components/`:
+  - `Button`: variantes primary, secondary, success, danger, outline, ghost.
+  - `Card`: contenedor con sombra.
+  - `Input`: campo con etiqueta y error.
+  - `Badge`: estados visuales.
+  - `EmptyState`: estado vacío.
+  - `ScreenHeader`: encabezado de pantalla.
+
+#### 3.3. Pantallas
+- `LoginScreen.tsx`: inicio de sesión.
+- `InicioScreen.tsx`: menú principal por rol.
+- `ArticulosScreen.tsx`: gestión de artículos y categorías.
+- `ClientesScreen.tsx`: gestión de clientes.
+- `NuevaFacturaScreen.tsx`: creación de facturas.
+- `FacturasScreen.tsx`: consulta y filtros de facturas/reservas.
+- `FacturaDetalleScreen.tsx`: detalle, abonos, anulación, PDF, correo, WhatsApp.
+- `ReservasScreen.tsx`: creación de reservas.
+- `ReservaDetalleScreen.tsx`: detalle, abonos, cancelación, PDF, correo, WhatsApp.
+- `UsuariosScreen.tsx`: gestión de usuarios.
+- `ConfiguracionScreen.tsx`: configuración del establecimiento.
+- `ModuloScreen.tsx`: placeholder para módulos futuros.
+
+#### 3.4. Configuración
+- `mobile/src/config.ts`: `API_BASE_URL` desde `EXPO_PUBLIC_API_URL` o `http://127.0.0.1:8000`.
+- `mobile/src/storage.ts`: almacenamiento seguro de sesión (SecureStore en móvil, localStorage en web).
+
+### 4. Base de datos (NeonDB / PostgreSQL)
+- Tablas: roles, usuarios, clientes, categorías, artículos, facturas, detalles_factura, reservas, detalles_reserva, pagos, movimientos_inventario, registros_notificaciones, configuracion_establecimiento.
+- La estructura se crea manualmente; la app no ejecuta migraciones.
+- `backend/ESQUEMA.md` documenta relaciones y restricciones.
+
+### 5. Flujos principales
+- **Login**: valida credenciales, devuelve JWT, restaura sesión.
+- **Factura**: selecciona/registrar cliente, agrega artículos, calcula total en backend, descuenta inventario, registra pago, permite anular y abonar.
+- **Reserva**: selecciona/registrar cliente, agrega artículos, registra abono inicial, calcula saldo, permite abonos y cancelación.
+- **Inventario**: se actualiza transaccionalmente en ventas, reservas, anulaciones y cancelaciones.
+- **Comprobantes**: WhatsApp con `wa.me`, PDF con expo-print, correo SMTP.
+
+### 6. Comandos de ejecución
+- Backend: `uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload`
+- Web: `cd mobile && npx expo start --web`
+- Móvil: `cd mobile && npx expo start`
+- Hash de contraseña: `python -m backend.generar_hash`
+
+### 7. Notas de seguridad
+- Contraseñas hasheadas con Argon2.
+- JWT con expiración configurable.
+- Permisos validados en backend.
+- Credenciales de NeonDB en variables de entorno.
+- CORS configurado por orígenes.
+
+### 8. Estado del proyecto
+- Fases 1 a 11 completadas y validadas.
+- Modo offline y tema oscuro pendientes (ideas_futuras.txt).
+
+
+### Implementación del paso 23 (estándares de calidad)
+- Identidad visual uniforme mediante tema y componentes reutilizables.
+- Indicadores de carga, estados vacíos y mensajes de error personalizados.
+- Prevención de envíos duplicados: botones de guardar deshabilitados mientras se procesa la operación.
+- Alertas visuales de stock bajo en artículos (existencia <= 5).
+- Validaciones comerciales en backend (cantidades, montos, roles).
+- Manejo de errores de conexión en frontend.
+- Consistencia entre facturas, pagos, reservas e inventario mediante transacciones.
+- Pendientes del paso 23: temas claro/oscuro, animaciones, paginación, exportación CSV/Excel, historial de modificaciones, alertas configurables y recuperación de registros.

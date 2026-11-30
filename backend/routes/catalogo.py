@@ -6,7 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..database import obtener_sesion
-from ..models import Articulo, Categoria, Usuario
+from ..models import Articulo, Categoria, MovimientoInventario, Usuario
 from ..schemas import (
     ArticuloActualizar,
     ArticuloCrear,
@@ -86,6 +86,8 @@ def listar_articulos(
     buscar: str | None = Query(default=None, max_length=150),
     id_categoria: int | None = None,
     solo_activos: bool = True,
+    limite: int = Query(default=50, ge=1, le=200),
+    desplazamiento: int = Query(default=0, ge=0),
     sesion: Session = Depends(obtener_sesion),
     usuario: Usuario = Depends(exigir_roles("administrador", "cajero")),
 ) -> list[Articulo]:
@@ -97,6 +99,7 @@ def listar_articulos(
     if buscar:
         patron = f"%{buscar}%"
         consulta = consulta.where(or_(Articulo.nombre.ilike(patron), Articulo.codigo.ilike(patron)))
+    consulta = consulta.limit(limite).offset(desplazamiento)
     return list(sesion.scalars(consulta).all())
 
 
@@ -165,3 +168,35 @@ def desactivar_articulo(
         raise HTTPException(status_code=404, detail="Artículo no encontrado.")
     articulo.activo = False
     sesion.commit()
+
+
+@router.get("/api/movimientos-inventario")
+def listar_movimientos_inventario(
+    id_articulo: int | None = None,
+    limite: int = Query(default=100, ge=1, le=500),
+    desplazamiento: int = Query(default=0, ge=0),
+    sesion: Session = Depends(obtener_sesion),
+    usuario: Usuario = Depends(exigir_roles("administrador")),
+) -> list[dict[str, object]]:
+    consulta = (
+        select(MovimientoInventario, Articulo.nombre, Usuario.nombre)
+        .join(Articulo, MovimientoInventario.id_articulo == Articulo.id_articulo)
+        .join(Usuario, MovimientoInventario.id_usuario == Usuario.id_usuario)
+        .order_by(MovimientoInventario.fecha_movimiento.desc())
+    )
+    if id_articulo is not None:
+        consulta = consulta.where(MovimientoInventario.id_articulo == id_articulo)
+    consulta = consulta.limit(limite).offset(desplazamiento)
+    resultado = []
+    for movimiento, nombre_articulo, nombre_usuario in sesion.execute(consulta).all():
+        resultado.append({
+            "id_movimiento": movimiento.id_movimiento,
+            "id_articulo": movimiento.id_articulo,
+            "nombre_articulo": nombre_articulo,
+            "tipo_movimiento": movimiento.tipo_movimiento,
+            "cantidad": movimiento.cantidad,
+            "descripcion": movimiento.descripcion,
+            "fecha_movimiento": movimiento.fecha_movimiento,
+            "usuario": nombre_usuario,
+        })
+    return resultado

@@ -5,3 +5,4 @@ psycopg[binary]==3.3.8
 pydantic-settings==2.16.2
 pwdlib[argon2]
 PyJWT
+slowapi==0.1.10

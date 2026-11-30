@@ -165,6 +165,8 @@ def listar_facturas(
     metodo_pago: str | None = Query(default=None, max_length=30),
     estado: str | None = Query(default=None, max_length=30),
     id_usuario: int | None = Query(default=None, gt=0),
+    limite: int = Query(default=50, ge=1, le=200),
+    desplazamiento: int = Query(default=0, ge=0),
     sesion: Session = Depends(obtener_sesion),
     usuario: Usuario = Depends(exigir_roles("administrador", "cajero")),
 ) -> list[dict[str, object]]:
@@ -190,6 +192,7 @@ def listar_facturas(
         consulta = consulta.where(Factura.id_usuario == id_usuario)
     if metodo_pago:
         consulta = consulta.where(exists(select(Pago.id_pago).where(Pago.id_factura == Factura.id_factura, Pago.metodo_pago == metodo_pago)))
+    consulta = consulta.limit(limite).offset(desplazamiento)
     facturas = list(sesion.scalars(consulta).unique().all())
     if not facturas:
         return []

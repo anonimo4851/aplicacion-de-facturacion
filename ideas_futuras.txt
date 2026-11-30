@@ -1,0 +1,27 @@
+# IDEAS FUTURAS PARA LA APLICACIÓN DE FACTURACIÓN
+
+Estas ideas se guardarán para implementarlas más adelante. El proyecto actual ya está funcional y validado.
+
+## 1. Modo offline básico
+- Guardar operaciones localmente cuando no haya conexión.
+- Sincronizar automáticamente al recuperar la conexión.
+- Mostrar estado de sincronización en la app.
+
+## 2. Tema oscuro
+- Agregar soporte para modo claro/oscuro.
+- Respetar la configuración del sistema.
+- Ajustar colores de botones, tarjetas y texto.
+
+## 3. Otras mejoras posibles
+- Historial de movimientos de inventario visible.
+- Exportación de datos a CSV/Excel.
+- Código de barras / QR para artículos.
+- Descuentos y promociones.
+- Proveedores y compras.
+- Notificaciones push.
+- Facturación electrónica DIAN (integración adicional).
+- Multi-sucursal.
+- Tema oscuro.
+
+## Nota
+El proyecto actual está listo para uso local. No se requiere ninguna acción adicional por ahora.
