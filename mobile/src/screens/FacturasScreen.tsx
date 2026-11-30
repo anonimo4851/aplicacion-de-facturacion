@@ -1,0 +1,231 @@
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+
+import { API_BASE_URL } from '../config';
+import { Badge } from '../components/Badge';
+import { Button } from '../components/Button';
+import { Card } from '../components/Card';
+import { EmptyState } from '../components/EmptyState';
+import { Input } from '../components/Input';
+import { ScreenHeader } from '../components/ScreenHeader';
+import { leerSesion } from '../storage';
+import { radius, spacing, typography, useTheme } from '../theme';
+import { exportarCSV } from '../utils/exportar';
+import { useMemo } from 'react';
+import type { Factura, Reserva } from '../types';
+
+type Props = { rol: 'administrador' | 'cajero'; onDetalle: (idFactura: number) => void; onDetalleReserva: (idReserva: number) => void };
+const dinero = (valor: string) => Number(valor).toLocaleString('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
+
+export function FacturasScreen({ rol, onDetalle, onDetalleReserva }: Props) {
+  const { colors } = useTheme();
+  const t = typography(colors);
+  const styles = useMemo(() => createStyles(colors, t), [colors, t]);
+  const [facturas, setFacturas] = useState<Factura[]>([]);
+  const [reservas, setReservas] = useState<Reserva[]>([]);
+  const [vista, setVista] = useState<'facturas' | 'reservas'>('facturas');
+  const [numero, setNumero] = useState('');
+  const [cliente, setCliente] = useState('');
+  const [estado, setEstado] = useState('');
+  const [minimo, setMinimo] = useState('');
+  const [maximo, setMaximo] = useState('');
+  const [fechaDesde, setFechaDesde] = useState('');
+  const [fechaHasta, setFechaHasta] = useState('');
+  const [metodoPago, setMetodoPago] = useState('');
+  const [cargando, setCargando] = useState(true);
+  const [mensaje, setMensaje] = useState('');
+  const estados = vista === 'facturas' ? ['', 'pendiente', 'pagada', 'anulada'] : ['', 'pendiente', 'abonada', 'pagada', 'cancelada'];
+
+  async function cargarRegistros() {
+    setCargando(true);
+    setMensaje('');
+    try {
+      const token = await leerSesion('token_sesion');
+      const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+      if (vista === 'reservas') {
+        const parametros = new URLSearchParams();
+        if (estado) parametros.set('estado', estado);
+        if (cliente.trim()) parametros.set('cliente', cliente.trim());
+        const consulta = parametros.toString() ? `?${parametros.toString()}` : '';
+        const respuesta = await fetch(`${API_BASE_URL}/api/reservas${consulta}`, { headers });
+        const datos = await respuesta.json();
+        if (!respuesta.ok) throw new Error(datos.detail ?? 'No fue posible consultar las reservas.');
+        setReservas(datos as Reserva[]);
+      } else {
+        const parametros = new URLSearchParams();
+        if (numero.trim()) parametros.set('numero_factura', numero.trim());
+        if (cliente.trim()) parametros.set('cliente', cliente.trim());
+        if (estado) parametros.set('estado', estado);
+        if (minimo.trim()) parametros.set('monto_minimo', minimo.trim());
+        if (maximo.trim()) parametros.set('monto_maximo', maximo.trim());
+        if (fechaDesde.trim()) parametros.set('fecha_desde', fechaDesde.trim());
+        if (fechaHasta.trim()) parametros.set('fecha_hasta', fechaHasta.trim());
+        if (metodoPago.trim()) parametros.set('metodo_pago', metodoPago.trim());
+        const consulta = parametros.toString() ? `?${parametros.toString()}` : '';
+        const respuesta = await fetch(`${API_BASE_URL}/api/facturas${consulta}`, { headers });
+        const datos = await respuesta.json();
+        if (!respuesta.ok) throw new Error(datos.detail ?? 'No fue posible consultar las facturas.');
+        setFacturas(datos as Factura[]);
+      }
+    } catch (error) {
+      setMensaje(error instanceof Error ? error.message : 'No fue posible consultar los registros.');
+    } finally {
+      setCargando(false);
+    }
+  }
+
+  useEffect(() => { void cargarRegistros(); }, [vista]);
+
+  function confirmarAnulacion(idFactura: number, numeroFactura: string) {
+    const mensaje = `¿Deseas anular la factura ${numeroFactura}? Su inventario será devuelto y se conservará el historial.`;
+    if (Platform.OS === 'web') {
+      if (window.confirm(mensaje)) void anularFactura(idFactura);
+      return;
+    }
+    Alert.alert('Anular factura', mensaje, [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Anular', style: 'destructive', onPress: () => void anularFactura(idFactura) },
+    ]);
+  }
+
+  async function anularFactura(idFactura: number) {
+    try {
+      const token = await leerSesion('token_sesion');
+      const respuesta = await fetch(`${API_BASE_URL}/api/facturas/${idFactura}`, { method: 'DELETE', headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      if (!respuesta.ok) { const datos = await respuesta.json(); throw new Error(datos.detail ?? 'No fue posible anular la factura.'); }
+      await cargarRegistros();
+      Alert.alert('Factura anulada', 'La factura se anuló correctamente.');
+    } catch (error) {
+      setMensaje(error instanceof Error ? error.message : 'No fue posible anular la factura.');
+    }
+  }
+
+  function toneEstado(estado: string): 'success' | 'warning' | 'danger' | 'neutral' {
+    if (estado === 'pagada') return 'success';
+    if (estado === 'pendiente' || estado === 'abonada') return 'warning';
+    if (estado === 'anulada' || estado === 'cancelada') return 'danger';
+    return 'neutral';
+  }
+
+  return (
+    <ScrollView contentContainerStyle={styles.contenedor}>
+      <ScreenHeader title="Facturas y reservas" subtitle="Consulta y filtra tus operaciones." />
+
+      <View style={styles.tabs}>
+        <Pressable onPress={() => { setVista('facturas'); setEstado(''); }} style={[styles.tab, vista === 'facturas' && styles.tabActivo]}>
+          <Ionicons name="document-text-outline" size={16} color={vista === 'facturas' ? colors.primary : colors.textSecondary} />
+          <Text style={[styles.tabTexto, vista === 'facturas' && styles.tabTextoActivo]}>Facturas</Text>
+        </Pressable>
+        <Pressable onPress={() => { setVista('reservas'); setEstado(''); }} style={[styles.tab, vista === 'reservas' && styles.tabActivo]}>
+          <Ionicons name="calendar-outline" size={16} color={vista === 'reservas' ? colors.primary : colors.textSecondary} />
+          <Text style={[styles.tabTexto, vista === 'reservas' && styles.tabTextoActivo]}>Reservas</Text>
+        </Pressable>
+      </View>
+
+      <Card style={styles.filtros}>
+        {vista === 'facturas' && <Input value={numero} onChangeText={setNumero} placeholder="Número de factura" />}
+        <Input value={cliente} onChangeText={setCliente} placeholder="Cliente (nombre, celular o correo)" />
+        <Text style={styles.etiqueta}>Estado</Text>
+        <View style={styles.estados}>
+          {estados.map((opcion) => (
+            <Pressable key={opcion || 'todos'} onPress={() => setEstado(opcion)} style={[styles.estadoOpcion, estado === opcion && styles.estadoSeleccionado]}>
+              <Text style={[styles.estadoTexto, estado === opcion && styles.estadoTextoSeleccionado]}>
+                {opcion === 'pendiente' && vista === 'facturas' ? 'Fiados' : opcion || 'Todos'}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+        {vista === 'facturas' && (
+          <>
+            <View style={styles.fila}>
+              <Input value={minimo} onChangeText={setMinimo} placeholder="Monto mínimo" keyboardType="decimal-pad" style={styles.mitad} />
+              <Input value={maximo} onChangeText={setMaximo} placeholder="Monto máximo" keyboardType="decimal-pad" style={styles.mitad} />
+            </View>
+            <View style={styles.fila}>
+              <Input value={fechaDesde} onChangeText={setFechaDesde} placeholder="Desde (YYYY-MM-DD)" style={styles.mitad} />
+              <Input value={fechaHasta} onChangeText={setFechaHasta} placeholder="Hasta (YYYY-MM-DD)" style={styles.mitad} />
+            </View>
+            <Input value={metodoPago} onChangeText={setMetodoPago} placeholder="Método de pago" />
+          </>
+        )}
+        <Button title="Aplicar filtros" onPress={() => void cargarRegistros()} fullWidth />
+        <Button title="Exportar CSV" variant="outline" onPress={() => void exportarCSV('facturas.csv', facturas.map((f) => ({ numero: f.numero_factura, total: f.total, estado: f.estado, articulos: f.detalles.length })))} fullWidth />
+      </Card>
+
+      {!!mensaje && <Text style={styles.mensaje}>{mensaje}</Text>}
+
+      {cargando ? (
+        <ActivityIndicator color={colors.primary} style={styles.cargando} />
+      ) : vista === 'facturas' ? (
+        facturas.length ? (
+          facturas.map((factura) => (
+            <Card key={factura.id_factura} style={styles.tarjeta}>
+              <Pressable onPress={() => onDetalle(factura.id_factura)}>
+                <View style={styles.tarjetaHeader}>
+                  <Text style={styles.numero}>{factura.numero_factura}</Text>
+                  <Badge label={factura.estado} tone={toneEstado(factura.estado)} />
+                </View>
+                <Text style={styles.detalle}>Total: {dinero(factura.total)}</Text>
+                {factura.estado === 'pendiente' && <Text style={styles.saldoFiado}>Saldo fiado: {dinero(factura.saldo_pendiente)}</Text>}
+                <Text style={styles.detalle}>Artículos: {factura.detalles.length}</Text>
+                <Text style={styles.verDetalle}>Ver detalle →</Text>
+              </Pressable>
+              {rol === 'administrador' && factura.estado !== 'anulada' && (
+                <Button title="Anular factura" variant="danger" size="sm" onPress={() => confirmarAnulacion(factura.id_factura, factura.numero_factura)} style={styles.anularBtn} />
+              )}
+            </Card>
+          ))
+        ) : (
+          <EmptyState title="No se encontraron facturas" description="Ajusta los filtros o crea una nueva factura." icon="document-text-outline" />
+        )
+      ) : reservas.length ? (
+        reservas.map((reserva) => (
+          <Pressable key={reserva.id_reserva} onPress={() => onDetalleReserva(reserva.id_reserva)}>
+            <Card style={styles.tarjeta}>
+              <View style={styles.tarjetaHeader}>
+                <Text style={styles.numero}>{reserva.numero_reserva}</Text>
+                <Badge label={reserva.estado} tone={toneEstado(reserva.estado)} />
+              </View>
+              <Text style={styles.detalle}>Cliente: {reserva.nombre_cliente}</Text>
+              <Text style={styles.detalle}>Total: {dinero(reserva.total)}</Text>
+              <Text style={styles.detalle}>Saldo pendiente: {dinero(reserva.saldo_pendiente)}</Text>
+              <Text style={styles.verDetalle}>Ver detalle →</Text>
+            </Card>
+          </Pressable>
+        ))
+      ) : (
+        <EmptyState title="No se encontraron reservas" description="Ajusta los filtros o crea una nueva reserva." icon="calendar-outline" />
+      )}
+    </ScrollView>
+  );
+}
+
+function createStyles(colors: any, t: any) {
+  return StyleSheet.create({
+  contenedor: { flexGrow: 1, backgroundColor: colors.background, padding: spacing.xl },
+  tabs: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.lg },
+  tab: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.md, paddingVertical: spacing.md },
+  tabActivo: { backgroundColor: colors.primaryLight, borderColor: colors.primary },
+  tabTexto: { color: colors.textSecondary, fontWeight: '600', fontSize: 14 },
+  tabTextoActivo: { color: colors.primary },
+  filtros: { marginBottom: spacing.lg },
+  etiqueta: { ...t.caption, fontWeight: '700', color: colors.textSecondary, marginBottom: spacing.xs, textTransform: 'uppercase', letterSpacing: 0.5 },
+  estados: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginBottom: spacing.md },
+  estadoOpcion: { paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.full, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  estadoSeleccionado: { backgroundColor: colors.primary, borderColor: colors.primary },
+  estadoTexto: { color: colors.textSecondary, fontSize: 12, fontWeight: '600' },
+  estadoTextoSeleccionado: { color: colors.white },
+  fila: { flexDirection: 'row', gap: spacing.sm },
+  mitad: { flex: 1 },
+  mensaje: { color: colors.danger, fontSize: 13, marginBottom: spacing.md },
+  cargando: { marginTop: spacing.xxl },
+  tarjeta: { marginBottom: spacing.md },
+  tarjetaHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.xs },
+  numero: { color: colors.text, fontSize: 16, fontWeight: '800' },
+  detalle: { color: colors.textSecondary, fontSize: 13, marginTop: 4 },
+  saldoFiado: { color: colors.warning, fontWeight: '700', marginTop: spacing.xs },
+  verDetalle: { color: colors.primary, fontSize: 13, fontWeight: '700', marginTop: spacing.sm },
+  anularBtn: { marginTop: spacing.md, alignSelf: 'flex-start' },
+});
+}

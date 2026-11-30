@@ -1,0 +1,287 @@
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import * as Print from 'expo-print';
+import * as Sharing from 'expo-sharing';
+
+import { API_BASE_URL } from '../config';
+import { Button } from '../components/Button';
+import { Card } from '../components/Card';
+import { Input } from '../components/Input';
+import { ScreenHeader } from '../components/ScreenHeader';
+import { leerSesion } from '../storage';
+import { radius, spacing, typography, useTheme } from '../theme';
+import { useMemo } from 'react';
+import type { ReservaDetalle } from '../types';
+
+type Props = { idReserva: number; rol: 'administrador' | 'cajero'; onCancelada: () => void };
+type MetodoPago = 'efectivo' | 'transferencia' | 'tarjeta' | 'otro';
+const dinero = (valor: string) => Number(valor).toLocaleString('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
+
+export function ReservaDetalleScreen({ idReserva, rol, onCancelada }: Props) {
+  const { colors } = useTheme();
+  const t = typography(colors);
+  const styles = useMemo(() => createStyles(colors, t), [colors, t]);
+  const [reserva, setReserva] = useState<ReservaDetalle | null>(null);
+  const [mensaje, setMensaje] = useState('');
+  const [mostrarAbono, setMostrarAbono] = useState(false);
+  const [montoAbono, setMontoAbono] = useState('');
+  const [metodoPago, setMetodoPago] = useState<MetodoPago>('efectivo');
+  const [guardandoAbono, setGuardandoAbono] = useState(false);
+  const [avisoCorreo, setAvisoCorreo] = useState('');
+
+  useEffect(() => { void cargarDetalle(); }, [idReserva]);
+
+  async function cargarDetalle() {
+    try {
+      const token = await leerSesion('token_sesion');
+      const respuesta = await fetch(`${API_BASE_URL}/api/reservas/${idReserva}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      const datos = await respuesta.json();
+      if (!respuesta.ok) throw new Error(datos.detail ?? 'No fue posible consultar el detalle de la reserva.');
+      setReserva(datos as ReservaDetalle);
+    } catch (error) {
+      setMensaje(error instanceof Error ? error.message : 'No fue posible consultar el detalle.');
+    }
+  }
+
+  function pedirCancelacion() {
+    const mensaje = `¿Deseas cancelar la reserva ${reserva?.numero_reserva ?? ''}? Se devolverá el inventario y se conservarán los abonos como historial.`;
+    if (Platform.OS === 'web') {
+      if (window.confirm(mensaje)) void cancelar();
+      return;
+    }
+    Alert.alert('Cancelar reserva', mensaje, [
+      { text: 'No', style: 'cancel' },
+      { text: 'Sí, cancelar', style: 'destructive', onPress: () => void cancelar() },
+    ]);
+  }
+
+  async function cancelar() {
+    const token = await leerSesion('token_sesion');
+    const respuesta = await fetch(`${API_BASE_URL}/api/reservas/${idReserva}`, { method: 'DELETE', headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    if (!respuesta.ok) { const datos = await respuesta.json(); setMensaje(datos.detail ?? 'No fue posible cancelar la reserva.'); return; }
+    if (Platform.OS === 'web') {
+      window.alert('Reserva cancelada correctamente.');
+      onCancelada();
+      return;
+    }
+    Alert.alert('Reserva cancelada', 'La reserva se canceló correctamente.', [{ text: 'OK', onPress: onCancelada }]);
+  }
+
+  async function abrirWhatsApp() {
+    const celular = reserva?.celular_cliente?.replace(/\D/g, '') ?? '';
+    const destinatario = celular.length === 10 ? `57${celular}` : celular;
+    if (!destinatario) {
+      setMensaje('El cliente no tiene un número de celular registrado para WhatsApp.');
+      return;
+    }
+    const articulos = reserva?.detalles.map((detalle) => `• ${detalle.nombre_articulo} x${detalle.cantidad}: ${dinero(detalle.subtotal)}`).join('\n') ?? '';
+    const texto = `Hola ${reserva?.nombre_cliente ?? ''}.\n\nComprobante de reserva ${reserva?.numero_reserva}:\n${articulos}\n\nTotal: ${reserva ? dinero(reserva.total) : ''}\nAbonado: ${reserva ? dinero(reserva.total_abonado) : ''}\nSaldo pendiente: ${reserva ? dinero(reserva.saldo_pendiente) : ''}\nEstado: ${reserva?.estado ?? ''}`;
+    await Linking.openURL(`https://wa.me/${destinatario}?text=${encodeURIComponent(texto)}`);
+  }
+
+  async function generarPdf() {
+    if (!reserva) return;
+    const articulos = reserva.detalles.map((detalle) => `<tr><td>${detalle.nombre_articulo}</td><td>${detalle.cantidad}</td><td>${dinero(detalle.precio_unitario)}</td><td>${dinero(detalle.subtotal)}</td></tr>`).join('');
+    const html = `<html><body><h2>Comprobante de reserva</h2><p><strong>Número:</strong> ${reserva.numero_reserva}</p><p><strong>Cliente:</strong> ${reserva.nombre_cliente}</p><p><strong>Fecha:</strong> ${new Date(reserva.fecha_reserva).toLocaleString('es-CO')}</p><table border="1" cellpadding="6" cellspacing="0"><thead><tr><th>Artículo</th><th>Cantidad</th><th>Precio unitario</th><th>Subtotal</th></tr></thead><tbody>${articulos}</tbody></table><p><strong>Total:</strong> ${dinero(reserva.total)}</p><p><strong>Abonado:</strong> ${dinero(reserva.total_abonado)}</p><p><strong>Saldo pendiente:</strong> ${dinero(reserva.saldo_pendiente)}</p><p><strong>Estado:</strong> ${reserva.estado}</p></body></html>`;
+    const archivo = await Print.printToFileAsync({ html });
+    if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(archivo.uri);
+    Alert.alert('PDF generado', 'Se abrió la opción para compartir o guardar el PDF.');
+  }
+
+  async function enviarCorreo() {
+    setAvisoCorreo('');
+    try {
+      const token = await leerSesion('token_sesion');
+      const respuesta = await fetch(`${API_BASE_URL}/api/reservas/${idReserva}/correo`, { method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      const datos = await respuesta.json();
+      if (!respuesta.ok) throw new Error(datos.detail ?? 'No fue posible enviar el correo.');
+      const texto = `Correo enviado correctamente a ${datos.destinatario}.`;
+      setAvisoCorreo(texto);
+      if (Platform.OS === 'web') window.alert(texto);
+      else Alert.alert('Correo enviado', texto);
+    } catch (error) {
+      const texto = error instanceof Error ? error.message : 'No fue posible enviar el correo.';
+      setAvisoCorreo(texto);
+      if (Platform.OS === 'web') window.alert(texto);
+      else Alert.alert('No fue posible enviar el correo', texto);
+    }
+  }
+
+  async function registrarAbono() {
+    const monto = Number(montoAbono.replace(/\./g, '').replace(',', '.'));
+    if (!Number.isFinite(monto) || monto <= 0) {
+      Alert.alert('Valor no válido', 'Ingresa un abono mayor que cero.');
+      return;
+    }
+    if (reserva && monto > Number(reserva.saldo_pendiente)) {
+      Alert.alert('Valor no válido', 'El abono no puede superar el saldo pendiente.');
+      return;
+    }
+    setGuardandoAbono(true);
+    try {
+      const token = await leerSesion('token_sesion');
+      const respuesta = await fetch(`${API_BASE_URL}/api/reservas/${idReserva}/abonos`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ monto, metodo_pago: metodoPago }),
+      });
+      const datos = await respuesta.json();
+      if (!respuesta.ok) throw new Error(datos.detail ?? 'No fue posible registrar el abono.');
+      setReserva(datos as ReservaDetalle);
+      setMontoAbono('');
+      setMostrarAbono(false);
+      Alert.alert('Abono registrado', `Nuevo saldo pendiente: ${dinero(datos.saldo_pendiente)}`);
+    } catch (error) {
+      Alert.alert('No fue posible registrar el abono', error instanceof Error ? error.message : 'Inténtalo nuevamente.');
+    } finally {
+      setGuardandoAbono(false);
+    }
+  }
+
+  if (mensaje) return (
+    <View style={styles.centrado}>
+      <Ionicons name="alert-circle-outline" size={48} color={colors.danger} />
+      <Text style={styles.error}>{mensaje}</Text>
+    </View>
+  );
+  if (!reserva) return (
+    <View style={styles.centrado}>
+      <ActivityIndicator color={colors.primary} size="large" />
+    </View>
+  );
+
+  return (
+    <ScrollView contentContainerStyle={styles.contenedor}>
+      <ScreenHeader title={reserva.numero_reserva} subtitle="Comprobante de reserva" />
+
+      <Card style={styles.encabezadoCard}>
+        <View style={styles.encabezadoRow}>
+          <Text style={styles.numero}>{reserva.numero_reserva}</Text>
+          <Badge tone={reserva.estado === 'pagada' ? 'success' : reserva.estado === 'pendiente' || reserva.estado === 'abonada' ? 'warning' : 'danger'} label={reserva.estado} />
+        </View>
+      </Card>
+
+      <Card style={styles.seccion}>
+        <Text style={styles.seccionTitulo}>Cliente</Text>
+        <Text style={styles.valor}>{reserva.nombre_cliente}</Text>
+        <Text style={styles.seccionTitulo}>Fecha de reserva</Text>
+        <Text style={styles.valor}>{new Date(reserva.fecha_reserva).toLocaleString('es-CO')}</Text>
+      </Card>
+
+      <Card style={styles.seccion}>
+        <Text style={styles.seccionTitulo}>Artículos reservados</Text>
+        {reserva.detalles.map((detalle) => (
+          <View key={detalle.id_detalle_reserva} style={styles.linea}>
+            <View style={styles.flex}>
+              <Text style={styles.nombre}>{detalle.nombre_articulo}</Text>
+              <Text style={styles.detalle}>{detalle.cantidad} × {dinero(detalle.precio_unitario)}</Text>
+            </View>
+            <Text style={styles.subtotal}>{dinero(detalle.subtotal)}</Text>
+          </View>
+        ))}
+        <View style={styles.totales}>
+          <View style={styles.totalFila}><Text style={styles.totalEtiqueta}>Total</Text><Text style={styles.total}>{dinero(reserva.total)}</Text></View>
+          <View style={styles.totalFila}><Text style={styles.totalEtiqueta}>Total abonado</Text><Text style={styles.totalValor}>{dinero(reserva.total_abonado)}</Text></View>
+          <View style={styles.totalFila}><Text style={styles.saldoEtiqueta}>Saldo pendiente</Text><Text style={styles.saldo}>{dinero(reserva.saldo_pendiente)}</Text></View>
+        </View>
+      </Card>
+
+      <Card style={styles.seccion}>
+        <Text style={styles.seccionTitulo}>Abonos realizados</Text>
+        {reserva.pagos.length ? reserva.pagos.map((pago) => (
+          <View key={pago.id_pago} style={styles.pago}>
+            <Text style={styles.nombre}>{dinero(pago.monto)}</Text>
+            <Text style={styles.detalle}>{pago.metodo_pago} · {new Date(pago.fecha_pago).toLocaleString('es-CO')}</Text>
+          </View>
+        )) : <Text style={styles.detalle}>No hay abonos registrados.</Text>}
+      </Card>
+
+      {reserva.estado !== 'cancelada' && Number(reserva.saldo_pendiente) > 0 && (
+        <Card style={styles.seccion}>
+          <Button title={mostrarAbono ? 'Cerrar registro de abono' : 'Registrar abono'} variant="outline" onPress={() => setMostrarAbono((actual) => !actual)} />
+          {mostrarAbono && (
+            <View style={styles.formularioAbono}>
+              <Input label="Valor a abonar" value={montoAbono} onChangeText={setMontoAbono} keyboardType="decimal-pad" placeholder="Ejemplo: 50000" />
+              <Text style={styles.etiqueta}>Método de pago</Text>
+              <View style={styles.metodos}>
+                {(['efectivo', 'transferencia', 'tarjeta', 'otro'] as MetodoPago[]).map((opcion) => (
+                  <Pressable key={opcion} onPress={() => setMetodoPago(opcion)} style={[styles.metodo, metodoPago === opcion && styles.metodoActivo]}>
+                    <Text style={styles.metodoTexto}>{opcion}</Text>
+                  </Pressable>
+                ))}
+              </View>
+              <Button title={guardandoAbono ? 'Guardando...' : 'Confirmar abono'} onPress={() => void registrarAbono()} disabled={guardandoAbono} />
+            </View>
+          )}
+        </Card>
+      )}
+
+      {!!reserva.observaciones && (
+        <Card style={styles.seccion}>
+          <Text style={styles.seccionTitulo}>Observaciones</Text>
+          <Text style={styles.valor}>{reserva.observaciones}</Text>
+        </Card>
+      )}
+
+      {!!avisoCorreo && <Text style={styles.avisoCorreo}>{avisoCorreo}</Text>}
+
+      <View style={styles.acciones}>
+        <Button title="Generar PDF" variant="secondary" onPress={() => void generarPdf()} icon={<Ionicons name="document-outline" size={18} color={colors.text} />} />
+        <Button title="Enviar por correo" onPress={() => void enviarCorreo()} icon={<Ionicons name="mail-outline" size={18} color={colors.white} />} />
+        <Button title="Enviar por WhatsApp" variant="success" onPress={() => void abrirWhatsApp()} icon={<Ionicons name="logo-whatsapp" size={18} color={colors.white} />} />
+        {rol === 'administrador' && reserva.estado !== 'cancelada' && (
+          <Button title="Cancelar reserva" variant="danger" onPress={pedirCancelacion} />
+        )}
+      </View>
+    </ScrollView>
+  );
+}
+
+function Badge({ label, tone }: { label: string; tone: 'success' | 'warning' | 'danger' | 'neutral' }) {
+  const { colors } = useTheme();
+  const bg = tone === 'success' ? colors.successLight : tone === 'warning' ? colors.warningLight : tone === 'danger' ? colors.dangerLight : colors.surfaceAlt;
+  const color = tone === 'success' ? colors.success : tone === 'warning' ? colors.warning : tone === 'danger' ? colors.danger : colors.textSecondary;
+  return (
+    <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, backgroundColor: bg }}>
+      <Text style={{ fontSize: 12, fontWeight: '700', textTransform: 'capitalize', color }}>{label}</Text>
+    </View>
+  );
+}
+
+function createStyles(colors: any, t: any) {
+  return StyleSheet.create({
+  contenedor: { flexGrow: 1, backgroundColor: colors.background, padding: spacing.xl },
+  centrado: { alignItems: 'center', backgroundColor: colors.background, flex: 1, justifyContent: 'center', padding: spacing.xl, gap: spacing.md },
+  error: { color: colors.danger, textAlign: 'center' },
+  encabezadoCard: { marginBottom: spacing.md },
+  encabezadoRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  numero: { color: colors.text, fontSize: 22, fontWeight: '800' },
+  seccion: { marginBottom: spacing.md },
+  seccionTitulo: { ...t.caption, fontWeight: '700', color: colors.textSecondary, marginBottom: spacing.xs, textTransform: 'uppercase', letterSpacing: 0.5 },
+  valor: { color: colors.text, fontSize: 15, marginBottom: spacing.sm },
+  linea: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surfaceAlt, borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.sm },
+  flex: { flex: 1 },
+  nombre: { color: colors.text, fontWeight: '700' },
+  detalle: { color: colors.textSecondary, fontSize: 13, marginTop: 2 },
+  subtotal: { color: colors.primary, fontWeight: '800' },
+  totales: { marginTop: spacing.md, gap: spacing.xs },
+  totalFila: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  totalEtiqueta: { color: colors.textSecondary, fontSize: 14 },
+  totalValor: { color: colors.text, fontSize: 14, fontWeight: '600' },
+  total: { color: colors.primary, fontSize: 20, fontWeight: '800' },
+  saldoEtiqueta: { color: colors.warning, fontSize: 14, fontWeight: '700' },
+  saldo: { color: colors.warning, fontSize: 20, fontWeight: '800' },
+  pago: { backgroundColor: colors.surfaceAlt, borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.sm },
+  formularioAbono: { marginTop: spacing.md, gap: spacing.sm },
+  etiqueta: { ...t.caption, fontWeight: '700', color: colors.textSecondary, marginBottom: spacing.xs, textTransform: 'uppercase', letterSpacing: 0.5 },
+  metodos: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  metodo: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  metodoActivo: { backgroundColor: colors.primaryLight, borderColor: colors.primary },
+  metodoTexto: { color: colors.text, textTransform: 'capitalize', fontSize: 13 },
+  avisoCorreo: { color: colors.success, fontWeight: '700', marginBottom: spacing.md },
+  acciones: { gap: spacing.sm, marginTop: spacing.md },
+  badge: { paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: radius.full },
+  badgeText: { fontSize: 12, fontWeight: '700', textTransform: 'capitalize' },
+});
+}
