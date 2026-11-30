@@ -76,6 +76,27 @@ app.include_router(reservas_router)
 app.include_router(usuarios_router)
 
 
+@app.get("/", tags=["Sistema"])
+def raiz() -> dict[str, str]:
+    """Endpoint raíz para health checks básicos."""
+
+    return {"estado": "correcto"}
+
+
+@app.get("/health", tags=["Sistema"])
+def health() -> dict[str, str]:
+    """Endpoint de salud para Render/Railway y monitores externos."""
+
+    return {"estado": "correcto"}
+
+
+@app.get("/v1/models", tags=["Sistema"])
+def modelos_compatibilidad() -> dict[str, object]:
+    """Endpoint de compatibilidad para sondas que esperan formato OpenAI."""
+
+    return {"object": "list", "data": []}
+
+
 @app.get("/api/salud", tags=["Sistema"])
 def consultar_salud() -> dict[str, str]:
     """Devuelve el estado de la API y de la conexión a NeonDB."""
