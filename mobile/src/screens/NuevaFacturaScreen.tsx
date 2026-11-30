@@ -9,6 +9,7 @@ import { Input } from '../components/Input';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { leerSesion } from '../storage';
 import { radius, spacing, typography, useTheme } from '../theme';
+import { formatearMiles, soloNumeros } from '../utils/formato';
 import type { Articulo, Cliente } from '../types';
 
 type Props = { onCreada?: (idFactura: number) => void };
@@ -199,7 +200,7 @@ export function NuevaFacturaScreen({ onCreada }: Props) {
         </View>
         {tipoVenta === 'fiado' && (
           <>
-            <Input label="Abono inicial (opcional)" value={abonoInicial} onChangeText={setAbonoInicial} keyboardType="decimal-pad" placeholder="0" />
+            <Input label="Abono inicial (opcional)" value={abonoInicial} onChangeText={(t) => setAbonoInicial(formatearMiles(soloNumeros(t, true), true))} keyboardType="decimal-pad" placeholder="0" />
             <Text style={styles.ayuda}>El saldo quedará pendiente para registrar abonos después.</Text>
           </>
         )}

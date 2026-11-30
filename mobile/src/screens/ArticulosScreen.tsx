@@ -12,6 +12,7 @@ import { Input } from '../components/Input';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { leerSesion } from '../storage';
 import { radius, spacing, typography, useTheme } from '../theme';
+import { formatearMiles, soloNumeros } from '../utils/formato';
 import { estaEnLinea } from '../utils/red';
 import { guardarCache, leerCache } from '../utils/cache';
 import { exportarCSV } from '../utils/exportar';
@@ -180,8 +181,8 @@ export function ArticulosScreen({ rol }: Props) {
     setCodigo(articulo?.codigo ?? '');
     setDescripcion(articulo?.descripcion ?? '');
     setIdCategoria(articulo?.id_categoria ? String(articulo.id_categoria) : '');
-    setPrecioCompra(articulo?.precio_compra ?? '0');
-    setPrecioVenta(articulo?.precio_venta ?? '0');
+    setPrecioCompra(Number(articulo?.precio_compra ?? 0).toLocaleString('es-CO', { maximumFractionDigits: 2 }));
+    setPrecioVenta(Number(articulo?.precio_venta ?? 0).toLocaleString('es-CO', { maximumFractionDigits: 2 }));
     setExistencia(String(articulo?.existencia ?? 0));
     setActivo(articulo?.activo ?? true);
     setMensaje('');
@@ -199,7 +200,7 @@ export function ArticulosScreen({ rol }: Props) {
       const respuesta = await fetch(`${API_BASE_URL}/api/articulos${editando ? `/${editando.id_articulo}` : ''}`, {
         method: editando ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-        body: JSON.stringify({ nombre: nombre.trim(), codigo: codigo.trim() || null, descripcion: descripcion.trim() || null, id_categoria: idCategoria.trim() ? Number(idCategoria) : null, precio_compra: Number(precioCompra), precio_venta: Number(precioVenta), existencia: Number(existencia), activo }),
+        body: JSON.stringify({ nombre: nombre.trim(), codigo: codigo.trim() || null, descripcion: descripcion.trim() || null, id_categoria: idCategoria.trim() ? Number(idCategoria) : null, precio_compra: Number(precioCompra.replace(/\./g, '').replace(',', '.')), precio_venta: Number(precioVenta.replace(/\./g, '').replace(',', '.')), existencia: Number(existencia), activo }),
       });
       const datos = await respuesta.json();
       if (!respuesta.ok) throw new Error(datos.detail ?? 'No fue posible guardar el artículo.');
@@ -261,13 +262,13 @@ export function ArticulosScreen({ rol }: Props) {
           <Text style={styles.seccion}>Valores del artículo</Text>
           <View style={styles.filaFormulario}>
             <View style={styles.campoMitad}>
-              <Input label="Precio de compra (COP)" value={precioCompra} onChangeText={setPrecioCompra} keyboardType="decimal-pad" placeholder="0" />
+              <Input label="Precio de compra (COP)" value={precioCompra} onChangeText={(t) => setPrecioCompra(formatearMiles(soloNumeros(t, true), true))} keyboardType="decimal-pad" placeholder="0" />
             </View>
             <View style={styles.campoMitad}>
-              <Input label="Precio de venta (COP)" value={precioVenta} onChangeText={setPrecioVenta} keyboardType="decimal-pad" placeholder="0" />
+              <Input label="Precio de venta (COP)" value={precioVenta} onChangeText={(t) => setPrecioVenta(formatearMiles(soloNumeros(t, true), true))} keyboardType="decimal-pad" placeholder="0" />
             </View>
           </View>
-          <Input label="Existencia disponible" value={existencia} onChangeText={setExistencia} keyboardType="number-pad" placeholder="Ej.: 10" helper="Cantidad de unidades disponibles para vender o reservar." />
+          <Input label="Existencia disponible" value={existencia} onChangeText={(t) => setExistencia(soloNumeros(t))} keyboardType="number-pad" placeholder="Ej.: 10" helper="Cantidad de unidades disponibles para vender o reservar." />
           <View style={styles.estadoFormulario}>
             <View>
               <Text style={styles.etiqueta}>Artículo activo</Text>

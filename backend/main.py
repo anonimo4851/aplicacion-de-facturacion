@@ -15,11 +15,13 @@ from .rate_limit import limiter
 from .config import obtener_configuracion
 from .database import comprobar_conexion
 from .routes.catalogo import router as catalogo_router
+from .routes.chat import router as chat_router
 from .routes.clientes import router as clientes_router
 from .routes.auth import router as auth_router
 from .routes.configuracion import router as configuracion_router
 from .routes.facturas import router as facturas_router
 from .routes.reservas import router as reservas_router
+from .routes.sugerencias import router as sugerencias_router
 from .routes.usuarios import router as usuarios_router
 
 
@@ -70,9 +72,11 @@ app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.include_router(clientes_router)
 app.include_router(catalogo_router)
 app.include_router(auth_router)
+app.include_router(chat_router)
 app.include_router(configuracion_router)
 app.include_router(facturas_router)
 app.include_router(reservas_router)
+app.include_router(sugerencias_router)
 app.include_router(usuarios_router)
 
 

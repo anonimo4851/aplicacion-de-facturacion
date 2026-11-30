@@ -9,6 +9,7 @@ import { Input } from '../components/Input';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { leerSesion } from '../storage';
 import { radius, spacing, typography, useTheme } from '../theme';
+import { soloNumeros } from '../utils/formato';
 import { useMemo } from 'react';
 import type { ConfiguracionEstablecimiento, Rol } from '../types';
 
@@ -102,7 +103,7 @@ export function ConfiguracionScreen({ rol }: { rol: Rol }) {
       <Card style={styles.seccion}>
         <Input label="Nombre del establecimiento *" value={nombre} onChangeText={setNombre} placeholder="Nombre" />
         <Input label="Identificación" value={identificacion} onChangeText={setIdentificacion} placeholder="NIT o identificación" />
-        <Input label="Teléfono" value={telefono} onChangeText={setTelefono} placeholder="Teléfono" keyboardType="phone-pad" />
+        <Input label="Teléfono" value={telefono} onChangeText={(t) => setTelefono(soloNumeros(t))} placeholder="Teléfono" keyboardType="phone-pad" />
         <Input label="Correo" value={correo} onChangeText={setCorreo} placeholder="correo@ejemplo.com" keyboardType="email-address" autoCapitalize="none" />
         <Input label="Dirección" value={direccion} onChangeText={setDireccion} placeholder="Dirección" />
         <Input label="Ciudad" value={ciudad} onChangeText={setCiudad} placeholder="Ciudad" />

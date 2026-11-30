@@ -251,3 +251,38 @@ class ConfiguracionEstablecimientoRespuesta(ConfiguracionEstablecimientoBase):
     model_config = ConfigDict(from_attributes=True)
 
     id_configuracion: int
+
+
+class MensajeChatCrear(BaseModel):
+    id_receptor: int = Field(gt=0)
+    mensaje: str = Field(min_length=1, max_length=2000)
+
+
+class MensajeChatRespuesta(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id_mensaje: int
+    id_emisor: int
+    nombre_emisor: str
+    id_receptor: int
+    nombre_receptor: str
+    mensaje: str
+    fecha_envio: datetime
+    leido: bool
+
+
+class SugerenciaCrear(BaseModel):
+    titulo: str = Field(min_length=1, max_length=150)
+    descripcion: str = Field(min_length=1)
+
+
+class SugerenciaRespuesta(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id_sugerencia: int
+    id_usuario: int
+    nombre_usuario: str
+    titulo: str
+    descripcion: str
+    estado: str
+    fecha_creacion: datetime

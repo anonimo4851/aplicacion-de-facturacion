@@ -12,6 +12,7 @@ import { EmptyState } from '../components/EmptyState';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { leerSesion } from '../storage';
 import { radius, spacing, typography, useTheme } from '../theme';
+import { formatearMiles, soloNumeros } from '../utils/formato';
 import { useMemo } from 'react';
 import type { FacturaDetalle } from '../types';
 
@@ -205,7 +206,7 @@ export function FacturaDetalleScreen({ idFactura, rol, onAnulada }: Props) {
           <Button title={mostrarAbono ? 'Cerrar registro de abono' : 'Registrar abono de fiado'} variant="outline" onPress={() => setMostrarAbono((actual) => !actual)} />
           {mostrarAbono && (
             <View style={styles.formularioAbono}>
-              <Input label="Valor a abonar" value={montoAbono} onChangeText={setMontoAbono} keyboardType="decimal-pad" placeholder="Ejemplo: 50000" />
+              <Input label="Valor a abonar" value={montoAbono} onChangeText={(t) => setMontoAbono(formatearMiles(soloNumeros(t, true), true))} keyboardType="decimal-pad" placeholder="Ejemplo: 50000" />
               <Text style={styles.etiqueta}>Método de pago</Text>
               <View style={styles.metodos}>
                 {(['efectivo', 'transferencia', 'tarjeta', 'otro'] as MetodoPago[]).map((opcion) => (

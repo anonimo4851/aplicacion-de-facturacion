@@ -14,6 +14,8 @@ const items: Item[] = [
   { key: 'usuarios', label: 'Usuarios', icon: 'person-circle-outline', roles: ['administrador'] },
   { key: 'configuracion', label: 'Configuración', icon: 'settings-outline', roles: ['administrador'] },
   { key: 'movimientos', label: 'Historial inventario', icon: 'time-outline', roles: ['administrador'] },
+  { key: 'chat', label: 'Chat interno', icon: 'chatbubbles-outline', roles: ['administrador', 'cajero'] },
+  { key: 'sugerencias', label: 'Sugerencias', icon: 'bulb-outline', roles: ['administrador', 'cajero'] },
 ];
 
 type Props = { rol: string; actual: string; collapsed: boolean; onToggle: () => void; onSelect: (key: string) => void };

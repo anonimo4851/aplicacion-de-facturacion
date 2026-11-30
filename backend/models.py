@@ -175,6 +175,28 @@ class RegistroNotificacion(Base):
     fecha_registro: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
 
 
+class MensajeChat(Base):
+    __tablename__ = "mensajes_chat"
+
+    id_mensaje: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id_emisor: Mapped[int] = mapped_column(ForeignKey("usuarios.id_usuario"), nullable=False)
+    id_receptor: Mapped[int] = mapped_column(ForeignKey("usuarios.id_usuario"), nullable=False)
+    mensaje: Mapped[str] = mapped_column(Text, nullable=False)
+    fecha_envio: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
+    leido: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+
+class Sugerencia(Base):
+    __tablename__ = "sugerencias"
+
+    id_sugerencia: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id_usuario: Mapped[int] = mapped_column(ForeignKey("usuarios.id_usuario"), nullable=False)
+    titulo: Mapped[str] = mapped_column(String(150), nullable=False)
+    descripcion: Mapped[str] = mapped_column(Text, nullable=False)
+    estado: Mapped[str] = mapped_column(String(30), nullable=False, default="pendiente")
+    fecha_creacion: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
+
+
 class ConfiguracionEstablecimiento(Base):
     __tablename__ = "configuracion_establecimiento"
 

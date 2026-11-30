@@ -9,6 +9,7 @@ import { Input } from '../components/Input';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { leerSesion } from '../storage';
 import { radius, spacing, typography, useTheme } from '../theme';
+import { formatearMiles, soloNumeros } from '../utils/formato';
 import type { Articulo, Cliente } from '../types';
 
 type Props = { onCreada?: (idReserva: number) => void };
@@ -78,7 +79,7 @@ export function ReservasScreen({ onCreada }: Props) {
 
   async function guardar() {
     setReservaCreada(null);
-    const valorAbono = Number(abono);
+    const valorAbono = Number(abono.replace(/\./g, '').replace(',', '.'));
     if (!lineas.length) { setMensaje('Agrega al menos un artículo.'); return; }
     if (!clienteNuevo && idCliente == null) { setMensaje('Selecciona un cliente existente o registra uno nuevo.'); return; }
     if (clienteNuevo && !nombre.trim()) { setMensaje('El nombre del cliente es obligatorio.'); return; }
@@ -179,7 +180,7 @@ export function ReservasScreen({ onCreada }: Props) {
 
       <Card style={styles.seccion}>
         <Text style={styles.seccionTitulo}>Abono inicial</Text>
-        <Input value={abono} onChangeText={setAbono} placeholder="0" keyboardType="decimal-pad" />
+        <Input value={abono} onChangeText={(t) => setAbono(formatearMiles(soloNumeros(t, true), true))} placeholder="0" keyboardType="decimal-pad" />
         <Text style={styles.seccionTitulo}>Método de pago</Text>
         <View style={styles.metodos}>
           {(['efectivo', 'transferencia', 'tarjeta', 'otro'] as Metodo[]).map((opcion) => (
