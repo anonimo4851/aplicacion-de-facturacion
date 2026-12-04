@@ -1,25 +1,26 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { API_BASE_URL } from '../config';
 import { Sidebar } from '../components/Sidebar';
 import { Topbar } from '../components/Topbar';
-import { ArticulosScreen } from './ArticulosScreen';
-import { ChatScreen } from './ChatScreen';
-import { ClientesScreen } from './ClientesScreen';
-import { ConfiguracionScreen } from './ConfiguracionScreen';
-import { FacturaDetalleScreen } from './FacturaDetalleScreen';
-import { FacturasScreen } from './FacturasScreen';
-import { MovimientosInventarioScreen } from './MovimientosInventarioScreen';
-import { NuevaFacturaScreen } from './NuevaFacturaScreen';
-import { ReservaDetalleScreen } from './ReservaDetalleScreen';
-import { ReservasScreen } from './ReservasScreen';
-import { SugerenciasScreen } from './SugerenciasScreen';
-import { UsuariosScreen } from './UsuariosScreen';
 import { leerSesion } from '../storage';
 import { useTheme } from '../theme';
 import type { Sesion } from '../types';
+
+const ArticulosScreen = lazy(() => import('./ArticulosScreen').then((m) => ({ default: m.ArticulosScreen })));
+const ChatScreen = lazy(() => import('./ChatScreen').then((m) => ({ default: m.ChatScreen })));
+const ClientesScreen = lazy(() => import('./ClientesScreen').then((m) => ({ default: m.ClientesScreen })));
+const ConfiguracionScreen = lazy(() => import('./ConfiguracionScreen').then((m) => ({ default: m.ConfiguracionScreen })));
+const FacturaDetalleScreen = lazy(() => import('./FacturaDetalleScreen').then((m) => ({ default: m.FacturaDetalleScreen })));
+const FacturasScreen = lazy(() => import('./FacturasScreen').then((m) => ({ default: m.FacturasScreen })));
+const MovimientosInventarioScreen = lazy(() => import('./MovimientosInventarioScreen').then((m) => ({ default: m.MovimientosInventarioScreen })));
+const NuevaFacturaScreen = lazy(() => import('./NuevaFacturaScreen').then((m) => ({ default: m.NuevaFacturaScreen })));
+const ReservaDetalleScreen = lazy(() => import('./ReservaDetalleScreen').then((m) => ({ default: m.ReservaDetalleScreen })));
+const ReservasScreen = lazy(() => import('./ReservasScreen').then((m) => ({ default: m.ReservasScreen })));
+const SugerenciasScreen = lazy(() => import('./SugerenciasScreen').then((m) => ({ default: m.SugerenciasScreen })));
+const UsuariosScreen = lazy(() => import('./UsuariosScreen').then((m) => ({ default: m.UsuariosScreen })));
 
 type Props = { sesion: Sesion; onSalir: () => void };
 
@@ -122,7 +123,11 @@ export function ShellScreen({ sesion, onSalir }: Props) {
       <Sidebar rol={sesion.rol} actual={detalleFactura ? 'facturas' : detalleReserva ? 'reservas' : pantalla} collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed((v) => !v)} onSelect={(k) => { setDetalleFactura(null); setDetalleReserva(null); setPantalla(k); }} />
       <View style={styles.main}>
         <Topbar establecimiento={establecimiento} conectado={conectado} nombre={sesion.nombre} rol={sesion.rol} isDark={isDark} onToggleTheme={toggle} onToggleSidebar={() => setSidebarCollapsed((v) => !v)} onSalir={onSalir} />
-        <View style={styles.content}>{renderContenido()}</View>
+        <View style={styles.content}>
+          <Suspense fallback={<View style={styles.suspense}><ActivityIndicator color={colors.primary} size="large" /></View>}>
+            {renderContenido()}
+          </Suspense>
+        </View>
       </View>
     </View>
   );
@@ -133,6 +138,7 @@ const styles = StyleSheet.create({
   main: { flex: 1 },
   content: { flex: 1 },
   inicio: { padding: 24, gap: 20 },
+  suspense: { alignItems: 'center', flex: 1, justifyContent: 'center' },
   hero: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 },
   saludo: { fontSize: 24, fontWeight: '800' },
   fecha: { fontSize: 13, marginTop: 4, textTransform: 'capitalize' },

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { API_BASE_URL } from '../config';
 import { Card } from '../components/Card';
 import { EmptyState } from '../components/EmptyState';
+import { FadeInView } from '../components/FadeInView';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { leerSesion } from '../storage';
 import { radius, spacing, typography, useTheme } from '../theme';
@@ -60,28 +61,36 @@ export function MovimientosInventarioScreen() {
   );
 
   return (
-    <ScrollView contentContainerStyle={styles.contenedor}>
-      <ScreenHeader title="Historial de inventario" subtitle="Movimientos de entrada y salida." />
-
-      {cargando ? (
-        <View style={styles.centrado}><ActivityIndicator color={colors.primary} size="large" /></View>
-      ) : movimientos.length ? (
-        movimientos.map((movimiento) => (
-          <Card key={movimiento.id_movimiento} style={styles.tarjeta}>
-            <View style={styles.fila}>
-              <Text style={styles.nombre}>{movimiento.nombre_articulo}</Text>
-              <Badge tone={tono(movimiento.tipo_movimiento)} label={movimiento.tipo_movimiento} />
-            </View>
-            <Text style={styles.detalle}>Cantidad: {movimiento.cantidad}</Text>
-            <Text style={styles.detalle}>Usuario: {movimiento.usuario}</Text>
-            <Text style={styles.detalle}>{new Date(movimiento.fecha_movimiento).toLocaleString('es-CO')}</Text>
-            {!!movimiento.descripcion && <Text style={styles.detalle}>{movimiento.descripcion}</Text>}
-          </Card>
-        ))
-      ) : (
-        <EmptyState title="Sin movimientos" description="Aún no hay movimientos de inventario registrados." icon="time-outline" />
+    <FadeInView style={{ flex: 1 }}>
+      <FlatList
+      data={movimientos}
+      keyExtractor={(item) => String(item.id_movimiento)}
+      renderItem={({ item }) => (
+        <Card style={styles.tarjeta}>
+          <View style={styles.fila}>
+            <Text style={styles.nombre}>{item.nombre_articulo}</Text>
+            <Badge tone={tono(item.tipo_movimiento)} label={item.tipo_movimiento} />
+          </View>
+          <Text style={styles.detalle}>Cantidad: {item.cantidad}</Text>
+          <Text style={styles.detalle}>Usuario: {item.usuario}</Text>
+          <Text style={styles.detalle}>{new Date(item.fecha_movimiento).toLocaleString('es-CO')}</Text>
+          {!!item.descripcion && <Text style={styles.detalle}>{item.descripcion}</Text>}
+        </Card>
       )}
-    </ScrollView>
+      contentContainerStyle={styles.contenedor}
+      keyboardShouldPersistTaps="handled"
+      ListHeaderComponent={<ScreenHeader title="Historial de inventario" subtitle="Movimientos de entrada y salida." />}
+      ListEmptyComponent={
+        cargando ? (
+          <View style={styles.centrado}><ActivityIndicator color={colors.primary} size="large" /></View>
+        ) : (
+          !movimientos.length ? (
+            <EmptyState title="Sin movimientos" description="Aún no hay movimientos de inventario registrados." icon="time-outline" />
+          ) : undefined
+        )
+      }
+    />
+    </FadeInView>
   );
 }
 
@@ -98,7 +107,7 @@ function Badge({ label, tone }: { label: string; tone: 'success' | 'danger' | 'n
 
 function createStyles(colors: any, t: any) {
   return StyleSheet.create({
-    contenedor: { flexGrow: 1, backgroundColor: colors.background, padding: 20 },
+    contenedor: { flexGrow: 1, backgroundColor: colors.background, padding: 20, paddingBottom: 40 },
     centrado: { alignItems: 'center', backgroundColor: colors.background, flex: 1, justifyContent: 'center', padding: 20, gap: 12 },
     error: { color: colors.danger, textAlign: 'center' },
     tarjeta: { marginBottom: 12 },

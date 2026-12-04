@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { API_BASE_URL } from '../config';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { EmptyState } from '../components/EmptyState';
+import { FadeInView } from '../components/FadeInView';
 import { Input } from '../components/Input';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { leerSesion } from '../storage';
@@ -138,10 +139,32 @@ export function UsuariosScreen({ rol }: { rol: Rol }) {
   if (cargando) return <View style={styles.centrado}><ActivityIndicator color={colors.primary} size="large" /></View>;
 
   return (
-    <ScrollView contentContainerStyle={styles.contenedor}>
-      <ScreenHeader title="Usuarios" subtitle="Gestiona los usuarios y sus roles." right={<Button title="+ Nuevo" size="sm" onPress={() => abrirFormulario()} />} />
+    <FadeInView style={{ flex: 1 }}>
+      <FlatList
+      data={usuarios}
+      keyExtractor={(item) => String(item.id_usuario)}
+      renderItem={({ item }) => (
+        <Card style={styles.tarjeta}>
+          <View style={styles.tarjetaHeader}>
+            <Text style={styles.nombre}>{item.nombre} {item.apellido ?? ''}</Text>
+            <Badge tone={item.activo ? 'success' : 'danger'} label={item.activo ? 'Activo' : 'Inactivo'} />
+          </View>
+          <Text style={styles.detalle}>Usuario: {item.nombre_usuario}</Text>
+          <Text style={styles.detalle}>Correo: {item.correo}</Text>
+          <Text style={styles.detalle}>Rol: {item.rol}</Text>
+          <View style={styles.filaAcciones}>
+            <Button title="Editar" variant="ghost" size="sm" onPress={() => abrirFormulario(item)} />
+            {item.activo && <Button title="Desactivar" variant="ghost" size="sm" onPress={() => desactivar(item)} />}
+          </View>
+        </Card>
+      )}
+      contentContainerStyle={styles.contenedor}
+      keyboardShouldPersistTaps="handled"
+      ListHeaderComponent={
+        <>
+          <ScreenHeader title="Usuarios" subtitle="Gestiona los usuarios y sus roles." right={<Button title="+ Nuevo" size="sm" onPress={() => abrirFormulario()} />} />
 
-      {formularioVisible && (
+          {formularioVisible && (
         <Card style={styles.formulario}>
           <Text style={styles.formularioTitulo}>{editando ? 'Editar usuario' : 'Registrar usuario'}</Text>
           <Input label="Usuario *" value={nombreUsuario} onChangeText={setNombreUsuario} placeholder="nombre.usuario" autoCapitalize="none" />
@@ -170,30 +193,16 @@ export function UsuariosScreen({ rol }: { rol: Rol }) {
         </Card>
       )}
 
-      {!!mensaje && <Text style={styles.mensaje}>{mensaje}</Text>}
+          {!!mensaje && <Text style={styles.mensaje}>{mensaje}</Text>}
 
-      {cargando ? (
-        <ActivityIndicator color={colors.primary} style={styles.cargando} />
-      ) : usuarios.length ? (
-        usuarios.map((usuario) => (
-          <Card key={usuario.id_usuario} style={styles.tarjeta}>
-            <View style={styles.tarjetaHeader}>
-              <Text style={styles.nombre}>{usuario.nombre} {usuario.apellido ?? ''}</Text>
-              <Badge tone={usuario.activo ? 'success' : 'danger'} label={usuario.activo ? 'Activo' : 'Inactivo'} />
-            </View>
-            <Text style={styles.detalle}>Usuario: {usuario.nombre_usuario}</Text>
-            <Text style={styles.detalle}>Correo: {usuario.correo}</Text>
-            <Text style={styles.detalle}>Rol: {usuario.rol}</Text>
-            <View style={styles.filaAcciones}>
-              <Button title="Editar" variant="ghost" size="sm" onPress={() => abrirFormulario(usuario)} />
-              {usuario.activo && <Button title="Desactivar" variant="ghost" size="sm" onPress={() => desactivar(usuario)} />}
-            </View>
-          </Card>
-        ))
-      ) : (
-        <EmptyState title="No hay usuarios" description="Crea el primer usuario para comenzar." icon="person-circle-outline" />
-      )}
-    </ScrollView>
+          {cargando ? <ActivityIndicator color={colors.primary} style={styles.cargando} /> : null}
+        </>
+      }
+      ListEmptyComponent={
+        usuarios.length ? undefined : <EmptyState title="No hay usuarios" description="Crea el primer usuario para comenzar." icon="person-circle-outline" />
+      }
+    />
+    </FadeInView>
   );
 }
 
@@ -210,7 +219,7 @@ function Badge({ label, tone }: { label: string; tone: 'success' | 'danger' | 'n
 
 function createStyles(colors: any, t: any) {
   return StyleSheet.create({
-  contenedor: { flexGrow: 1, backgroundColor: colors.background, padding: spacing.xl },
+  contenedor: { flexGrow: 1, backgroundColor: colors.background, padding: spacing.xl, paddingBottom: spacing.xxl },
   centrado: { alignItems: 'center', backgroundColor: colors.background, flex: 1, justifyContent: 'center', padding: spacing.xl, gap: spacing.md },
   bloqueado: { color: colors.textSecondary, fontSize: 15, textAlign: 'center', marginTop: spacing.sm },
   formulario: { marginBottom: spacing.lg },

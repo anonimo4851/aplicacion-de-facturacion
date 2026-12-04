@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { API_BASE_URL } from '../config';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
+import { FadeInView } from '../components/FadeInView';
 import { Input } from '../components/Input';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { leerSesion } from '../storage';
@@ -104,7 +105,8 @@ export function ReservasScreen({ onCreada }: Props) {
   if (cargando) return <View style={styles.cargando}><ActivityIndicator color={colors.primary} /></View>;
 
   return (
-    <ScrollView contentContainerStyle={styles.contenedor}>
+    <FadeInView style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={styles.contenedor}>
       <ScreenHeader title="Nueva reserva" subtitle="Reserva artículos y registra un abono inicial opcional." />
 
       {reservaCreada && (
@@ -199,6 +201,7 @@ export function ReservasScreen({ onCreada }: Props) {
 
       <Button title="Confirmar reserva" onPress={() => void guardar()} fullWidth size="lg" />
     </ScrollView>
+    </FadeInView>
   );
 }
 

@@ -1,4 +1,4 @@
-import { StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
+import { StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
 import { useMemo } from 'react';
 import { typography, useTheme } from '../theme';
 
@@ -6,14 +6,15 @@ type Props = TextInputProps & {
   label?: string;
   error?: string;
   helper?: string;
+  wrapperStyle?: ViewStyle;
 };
 
-export function Input({ label, error, helper, style, ...props }: Props) {
+export function Input({ label, error, helper, style, wrapperStyle, ...props }: Props) {
   const { colors } = useTheme();
   const t = typography(colors);
   const styles = useMemo(() => createStyles(colors, t), [colors, t]);
   return (
-    <View style={styles.wrapper}>
+    <View style={[styles.wrapper, wrapperStyle]}>
       {label ? <Text style={styles.label}>{label}</Text> : null}
       <TextInput
         placeholderTextColor={colors.textMuted}

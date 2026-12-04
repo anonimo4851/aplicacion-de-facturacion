@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { API_BASE_URL } from '../config';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { EmptyState } from '../components/EmptyState';
+import { FadeInView } from '../components/FadeInView';
 import { Input } from '../components/Input';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { leerSesion } from '../storage';
@@ -126,66 +127,79 @@ export function ClientesScreen({ rol }: Props) {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.contenedor}>
-      <ScreenHeader
-        title="Clientes"
-        subtitle="Registra y consulta los datos de tus clientes."
-        right={<Button title="+ Nuevo" size="sm" onPress={() => abrirFormulario()} />}
-      />
-
-      {formularioVisible && (
-        <Card style={styles.formulario}>
-          <Text style={styles.formularioTitulo}>{editando ? 'Editar cliente' : 'Registrar cliente'}</Text>
-          <Input label="Nombre *" value={nombre} onChangeText={setNombre} placeholder="Nombre" />
-          <Input label="Apellido" value={apellido} onChangeText={setApellido} placeholder="Apellido" />
-          <Input label="Número de celular" value={celular} onChangeText={setCelular} placeholder="Celular" keyboardType="phone-pad" />
-          <Input label="Correo electrónico" value={correo} onChangeText={setCorreo} placeholder="correo@ejemplo.com" keyboardType="email-address" autoCapitalize="none" />
-          <View style={styles.fila}>
-            <Button title="Guardar" onPress={() => void guardarCliente()} disabled={guardando} fullWidth />
-            <Button title="Cancelar" variant="outline" onPress={() => setFormularioVisible(false)} disabled={guardando} fullWidth />
-          </View>
-        </Card>
-      )}
-
-      <View style={styles.busqueda}>
-        <Input value={buscar} onChangeText={setBuscar} placeholder="Buscar nombre, celular o correo" style={styles.entradaBusqueda} />
-        <Button title="Buscar" onPress={() => void cargarClientes()} />
-      </View>
-
-      {!!mensaje && <Text style={styles.mensaje}>{mensaje}</Text>}
-
-      {cargando ? (
-        <ActivityIndicator color={colors.primary} style={styles.cargando} />
-      ) : clientes.length ? (
-        clientes.map((cliente) => (
-          <Card key={cliente.id_cliente} style={styles.tarjeta}>
+    <FadeInView style={{ flex: 1 }}>
+      <FlatList
+        data={clientes}
+        keyExtractor={(item) => String(item.id_cliente)}
+        renderItem={({ item }) => (
+          <Card style={styles.tarjeta}>
             <View style={styles.fila}>
               <View style={styles.clienteInfo}>
-                <Text style={styles.nombre}>{cliente.nombre} {cliente.apellido ?? ''}</Text>
-                {!!cliente.celular && <Text style={styles.detalle}><Ionicons name="call-outline" size={13} color={colors.textMuted} /> {cliente.celular}</Text>}
-                {!!cliente.correo && <Text style={styles.detalle}><Ionicons name="mail-outline" size={13} color={colors.textMuted} /> {cliente.correo}</Text>}
+                <Text style={styles.nombre}>{item.nombre} {item.apellido ?? ''}</Text>
+                {!!item.celular && <Text style={styles.detalle}><Ionicons name="call-outline" size={13} color={colors.textMuted} /> {item.celular}</Text>}
+                {!!item.correo && <Text style={styles.detalle}><Ionicons name="mail-outline" size={13} color={colors.textMuted} /> {item.correo}</Text>}
               </View>
             </View>
             <View style={styles.filaAcciones}>
-              <Button title="Editar" variant="ghost" size="sm" onPress={() => abrirFormulario(cliente)} />
-              {rol === 'administrador' && <Button title="Eliminar" variant="ghost" size="sm" onPress={() => eliminarCliente(cliente)} />}
+              <Button title="Editar" variant="ghost" size="sm" onPress={() => abrirFormulario(item)} />
+              {rol === 'administrador' && <Button title="Eliminar" variant="ghost" size="sm" onPress={() => eliminarCliente(item)} />}
             </View>
           </Card>
-        ))
-      ) : (
-        <EmptyState title="No se encontraron clientes" description="Agrega un cliente o ajusta la búsqueda." icon="people-outline" />
-      )}
-    </ScrollView>
+        )}
+        contentContainerStyle={styles.contenedor}
+        keyboardShouldPersistTaps="handled"
+        ListHeaderComponent={
+          <>
+            <ScreenHeader
+              title="Clientes"
+              subtitle="Registra y consulta los datos de tus clientes."
+              right={<Button title="+ Nuevo" size="sm" onPress={() => abrirFormulario()} />}
+            />
+
+            {formularioVisible && (
+              <Card style={styles.formulario}>
+                <Text style={styles.formularioTitulo}>{editando ? 'Editar cliente' : 'Registrar cliente'}</Text>
+                <Input label="Nombre *" value={nombre} onChangeText={setNombre} placeholder="Nombre" />
+                <Input label="Apellido" value={apellido} onChangeText={setApellido} placeholder="Apellido" />
+                <Input label="Número de celular" value={celular} onChangeText={setCelular} placeholder="Celular" keyboardType="phone-pad" />
+                <Input label="Correo electrónico" value={correo} onChangeText={setCorreo} placeholder="correo@ejemplo.com" keyboardType="email-address" autoCapitalize="none" />
+                <View style={styles.fila}>
+                  <Button title="Guardar" onPress={() => void guardarCliente()} disabled={guardando} fullWidth />
+                  <Button title="Cancelar" variant="outline" onPress={() => setFormularioVisible(false)} disabled={guardando} fullWidth />
+                </View>
+              </Card>
+            )}
+
+            <View style={styles.busqueda}>
+              <Input value={buscar} onChangeText={setBuscar} placeholder="Buscar nombre, celular o correo" style={styles.entradaBusqueda} wrapperStyle={styles.campoBusqueda} />
+              <View style={styles.botonBuscarWrapper}>
+                <Button title="Buscar" fullWidth style={styles.botonBuscar} onPress={() => void cargarClientes()} />
+              </View>
+            </View>
+
+            {!!mensaje && <Text style={styles.mensaje}>{mensaje}</Text>}
+
+            {cargando ? <ActivityIndicator color={colors.primary} style={styles.cargando} /> : null}
+          </>
+        }
+        ListEmptyComponent={
+          cargando ? undefined : <EmptyState title="No se encontraron clientes" description="Agrega un cliente o ajusta la búsqueda." icon="people-outline" />
+        }
+      />
+    </FadeInView>
   );
 }
 
 function createStyles(colors: any, t: any) {
   return StyleSheet.create({
-  contenedor: { flexGrow: 1, backgroundColor: colors.background, padding: spacing.xl },
+  contenedor: { flexGrow: 1, backgroundColor: colors.background, padding: spacing.xl, paddingBottom: spacing.xxl },
   formulario: { marginBottom: spacing.lg },
   formularioTitulo: { ...t.subtitle, color: colors.text, marginBottom: spacing.md },
   busqueda: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md, alignItems: 'center' },
-  entradaBusqueda: { flex: 1 },
+  entradaBusqueda: { height: 44, paddingVertical: 0, textAlignVertical: 'center' },
+  campoBusqueda: { flex: 1, marginBottom: 0, height: 44 },
+  botonBuscarWrapper: { flex: 1, height: 44 },
+  botonBuscar: { height: 44, paddingVertical: 0 },
   mensaje: { color: colors.danger, fontSize: 13, marginBottom: spacing.md },
   cargando: { marginTop: spacing.xxl },
   tarjeta: { marginBottom: spacing.md },

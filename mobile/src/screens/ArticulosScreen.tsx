@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { API_BASE_URL } from '../config';
@@ -175,7 +175,7 @@ export function ArticulosScreen({ rol }: Props) {
   }
 
   function abrirFormulario(articulo?: Articulo) {
-    scrollRef.current?.scrollTo({ y: 0, animated: true });
+    scrollRef.current?.scrollToOffset?.({ offset: 0, animated: true });
     setEditando(articulo ?? null);
     setNombre(articulo?.nombre ?? '');
     setCodigo(articulo?.codigo ?? '');
@@ -215,8 +215,30 @@ export function ArticulosScreen({ rol }: Props) {
   }
 
   return (
-    <ScrollView ref={scrollRef} contentContainerStyle={styles.contenedor}>
-      <FadeInView>
+    <FlatList
+      ref={scrollRef}
+      data={articulos}
+      keyExtractor={(item) => String(item.id_articulo)}
+      renderItem={({ item }) => (
+        <Card style={styles.tarjeta}>
+          <View style={styles.fila}>
+            <Text style={styles.nombre}>{item.nombre}</Text>
+            <Badge label={!item.activo ? 'Inactivo' : item.existencia <= 5 ? 'Stock bajo' : item.existencia > 0 ? 'Disponible' : 'Agotado'} tone={!item.activo ? 'neutral' : item.existencia <= 5 ? 'warning' : item.existencia > 0 ? 'success' : 'danger'} />
+          </View>
+          {!!item.codigo && <Text style={styles.codigo}>Código: {item.codigo}</Text>}
+          <View style={styles.fila}>
+            <Text style={styles.precio}>{formatoPesos(item.precio_venta)}</Text>
+            <Text style={styles.existencia}>Existencia: {item.existencia}</Text>
+          </View>
+          {rol === 'administrador' && (
+            <Button title="Editar artículo" variant="ghost" size="sm" onPress={() => abrirFormulario(item)} style={styles.editarBtn} />
+          )}
+        </Card>
+      )}
+      contentContainerStyle={styles.contenedor}
+      keyboardShouldPersistTaps="handled"
+      ListHeaderComponent={
+        <FadeInView>
       <ScreenHeader
         title="Artículos"
         subtitle="Consulta precios y existencias disponibles."
@@ -282,43 +304,32 @@ export function ArticulosScreen({ rol }: Props) {
       )}
 
       <View style={styles.busqueda}>
-        <Input value={buscar} onChangeText={setBuscar} placeholder="Buscar por nombre o código" style={styles.entradaBusqueda} />
-        <Button title="Buscar" onPress={() => void cargarArticulos()} />
+        <Input value={buscar} onChangeText={setBuscar} placeholder="Buscar por nombre o código" style={styles.entradaBusqueda} wrapperStyle={styles.campoBusqueda} />
+        <View style={styles.botonBuscarWrapper}>
+          <Button title="Buscar" fullWidth style={styles.botonBuscar} onPress={() => void cargarArticulos()} />
+        </View>
       </View>
-      <Button title="Exportar CSV" variant="outline" onPress={() => void exportarCSV('articulos.csv', articulos.map((a) => ({ nombre: a.nombre, codigo: a.codigo ?? '', precio_venta: a.precio_venta, existencia: a.existencia, activo: a.activo ? 'Activo' : 'Inactivo' })))} />
+      <View style={styles.exportar}>
+        <Button title="Exportar CSV" variant="outline" onPress={() => void exportarCSV('articulos.csv', articulos.map((a) => ({ nombre: a.nombre, codigo: a.codigo ?? '', precio_venta: a.precio_venta, existencia: a.existencia, activo: a.activo ? 'Activo' : 'Inactivo' })))} />
+      </View>
 
       {!!mensaje && <Text style={styles.mensaje}>{mensaje}</Text>}
 
-      {cargando ? (
-        <ActivityIndicator color={colors.primary} style={styles.cargando} />
-      ) : articulos.length ? (
-        articulos.map((articulo) => (
-          <Card key={articulo.id_articulo} style={styles.tarjeta}>
-            <View style={styles.fila}>
-              <Text style={styles.nombre}>{articulo.nombre}</Text>
-              <Badge label={!articulo.activo ? 'Inactivo' : articulo.existencia <= 5 ? 'Stock bajo' : articulo.existencia > 0 ? 'Disponible' : 'Agotado'} tone={!articulo.activo ? 'neutral' : articulo.existencia <= 5 ? 'warning' : articulo.existencia > 0 ? 'success' : 'danger'} />
-            </View>
-            {!!articulo.codigo && <Text style={styles.codigo}>Código: {articulo.codigo}</Text>}
-            <View style={styles.fila}>
-              <Text style={styles.precio}>{formatoPesos(articulo.precio_venta)}</Text>
-              <Text style={styles.existencia}>Existencia: {articulo.existencia}</Text>
-            </View>
-            {rol === 'administrador' && (
-              <Button title="Editar artículo" variant="ghost" size="sm" onPress={() => abrirFormulario(articulo)} style={styles.editarBtn} />
-            )}
-          </Card>
-        ))
-      ) : (
-        <EmptyState title="No se encontraron artículos" description="Agrega un artículo o ajusta la búsqueda." icon="cube-outline" />
-      )}
-      </FadeInView>
-    </ScrollView>
+          {cargando ? (
+            <ActivityIndicator color={colors.primary} style={styles.cargando} />
+          ) : articulos.length ? null : (
+            <EmptyState title="No se encontraron artículos" description="Agrega un artículo o ajusta la búsqueda." icon="cube-outline" />
+          )}
+        </FadeInView>
+      }
+      ListEmptyComponent={cargando ? undefined : articulos.length ? undefined : <EmptyState title="No se encontraron artículos" description="Agrega un artículo o ajusta la búsqueda." icon="cube-outline" />}
+    />
   );
 }
 
 function createStyles(colors: any, t: any) {
   return StyleSheet.create({
-  contenedor: { flexGrow: 1, backgroundColor: colors.background, padding: spacing.xl },
+  contenedor: { flexGrow: 1, backgroundColor: colors.background, padding: spacing.xl, paddingBottom: spacing.xxl },
   formulario: { marginBottom: spacing.lg },
   formularioTitulo: { ...t.subtitle, color: colors.text, marginBottom: spacing.md },
   etiqueta: { ...t.caption, fontWeight: '700', color: colors.textSecondary, marginBottom: spacing.xs, textTransform: 'uppercase', letterSpacing: 0.5 },
@@ -338,7 +349,11 @@ function createStyles(colors: any, t: any) {
   cancelarBtn: { marginTop: spacing.xs },
   estadoFormulario: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.md },
   busqueda: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md, alignItems: 'center' },
-  entradaBusqueda: { flex: 1 },
+  entradaBusqueda: { height: 44, paddingVertical: 0, textAlignVertical: 'center' },
+  campoBusqueda: { flex: 1, marginBottom: 0, height: 44 },
+  botonBuscarWrapper: { flex: 1, height: 44 },
+  botonBuscar: { height: 44, paddingVertical: 0 },
+  exportar: { marginTop: spacing.lg, marginBottom: spacing.md },
   mensaje: { color: colors.danger, fontSize: 13, marginBottom: spacing.md },
   cargando: { marginTop: spacing.xxl },
   tarjeta: { marginBottom: spacing.md },

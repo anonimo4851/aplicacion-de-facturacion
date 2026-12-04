@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { API_BASE_URL } from '../config';
@@ -7,6 +7,7 @@ import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { EmptyState } from '../components/EmptyState';
+import { FadeInView } from '../components/FadeInView';
 import { Input } from '../components/Input';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { leerSesion } from '../storage';
@@ -108,108 +109,123 @@ export function FacturasScreen({ rol, onDetalle, onDetalleReserva }: Props) {
     return 'neutral';
   }
 
+  const lista: Array<Factura | Reserva> = vista === 'facturas' ? facturas : reservas;
+
   return (
-    <ScrollView contentContainerStyle={styles.contenedor}>
-      <ScreenHeader title="Facturas y reservas" subtitle="Consulta y filtra tus operaciones." />
-
-      <View style={styles.tabs}>
-        <Pressable onPress={() => { setVista('facturas'); setEstado(''); }} style={[styles.tab, vista === 'facturas' && styles.tabActivo]}>
-          <Ionicons name="document-text-outline" size={16} color={vista === 'facturas' ? colors.primary : colors.textSecondary} />
-          <Text style={[styles.tabTexto, vista === 'facturas' && styles.tabTextoActivo]}>Facturas</Text>
-        </Pressable>
-        <Pressable onPress={() => { setVista('reservas'); setEstado(''); }} style={[styles.tab, vista === 'reservas' && styles.tabActivo]}>
-          <Ionicons name="calendar-outline" size={16} color={vista === 'reservas' ? colors.primary : colors.textSecondary} />
-          <Text style={[styles.tabTexto, vista === 'reservas' && styles.tabTextoActivo]}>Reservas</Text>
-        </Pressable>
-      </View>
-
-      <Card style={styles.filtros}>
-        {vista === 'facturas' && <Input value={numero} onChangeText={setNumero} placeholder="Número de factura" />}
-        <Input value={cliente} onChangeText={setCliente} placeholder="Cliente (nombre, celular o correo)" />
-        <Text style={styles.etiqueta}>Estado</Text>
-        <View style={styles.estados}>
-          {estados.map((opcion) => (
-            <Pressable key={opcion || 'todos'} onPress={() => setEstado(opcion)} style={[styles.estadoOpcion, estado === opcion && styles.estadoSeleccionado]}>
-              <Text style={[styles.estadoTexto, estado === opcion && styles.estadoTextoSeleccionado]}>
-                {opcion === 'pendiente' && vista === 'facturas' ? 'Fiados' : opcion || 'Todos'}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-        {vista === 'facturas' && (
-          <>
-            <View style={styles.fila}>
-              <Input value={minimo} onChangeText={setMinimo} placeholder="Monto mínimo" keyboardType="decimal-pad" style={styles.mitad} />
-              <Input value={maximo} onChangeText={setMaximo} placeholder="Monto máximo" keyboardType="decimal-pad" style={styles.mitad} />
-            </View>
-            <View style={styles.fila}>
-              <Input value={fechaDesde} onChangeText={setFechaDesde} placeholder="Desde (YYYY-MM-DD)" style={styles.mitad} />
-              <Input value={fechaHasta} onChangeText={setFechaHasta} placeholder="Hasta (YYYY-MM-DD)" style={styles.mitad} />
-            </View>
-            <Input value={metodoPago} onChangeText={setMetodoPago} placeholder="Método de pago" />
-          </>
-        )}
-        <Button title="Aplicar filtros" onPress={() => void cargarRegistros()} fullWidth />
-        <Button title="Exportar CSV" variant="outline" onPress={() => void exportarCSV('facturas.csv', facturas.map((f) => ({ numero: f.numero_factura, total: f.total, estado: f.estado, articulos: f.detalles.length })))} fullWidth />
-      </Card>
-
-      {!!mensaje && <Text style={styles.mensaje}>{mensaje}</Text>}
-
-      {cargando ? (
-        <ActivityIndicator color={colors.primary} style={styles.cargando} />
-      ) : vista === 'facturas' ? (
-        facturas.length ? (
-          facturas.map((factura) => (
-            <Card key={factura.id_factura} style={styles.tarjeta}>
-              <Pressable onPress={() => onDetalle(factura.id_factura)}>
-                <View style={styles.tarjetaHeader}>
-                  <Text style={styles.numero}>{factura.numero_factura}</Text>
-                  <Badge label={factura.estado} tone={toneEstado(factura.estado)} />
-                </View>
-                <Text style={styles.detalle}>Total: {dinero(factura.total)}</Text>
-                {factura.estado === 'pendiente' && <Text style={styles.saldoFiado}>Saldo fiado: {dinero(factura.saldo_pendiente)}</Text>}
-                <Text style={styles.detalle}>Artículos: {factura.detalles.length}</Text>
-                <Text style={styles.verDetalle}>Ver detalle →</Text>
+    <FadeInView style={{ flex: 1 }}>
+      <FlatList
+        data={lista}
+        keyExtractor={(item) => (vista === 'facturas' ? String((item as Factura).id_factura) : String((item as Reserva).id_reserva))}
+        renderItem={({ item }) => (
+          <View>
+            {vista === 'facturas' ? (
+              <Card style={styles.tarjeta}>
+                <Pressable onPress={() => onDetalle((item as Factura).id_factura)}>
+                  <View style={styles.tarjetaHeader}>
+                    <Text style={styles.numero}>{(item as Factura).numero_factura}</Text>
+                    <Badge label={(item as Factura).estado} tone={toneEstado((item as Factura).estado)} />
+                  </View>
+                  <Text style={styles.detalle}>Total: {dinero((item as Factura).total)}</Text>
+                  {(item as Factura).estado === 'pendiente' && <Text style={styles.saldoFiado}>Saldo fiado: {dinero((item as Factura).saldo_pendiente)}</Text>}
+                  <Text style={styles.detalle}>Artículos: {(item as Factura).detalles.length}</Text>
+                  <Text style={styles.verDetalle}>Ver detalle →</Text>
+                </Pressable>
+                {rol === 'administrador' && (item as Factura).estado !== 'anulada' && (
+                  <Button title="Anular factura" variant="danger" size="sm" onPress={() => confirmarAnulacion((item as Factura).id_factura, (item as Factura).numero_factura)} style={styles.anularBtn} />
+                )}
+              </Card>
+            ) : (
+              <Pressable onPress={() => onDetalleReserva((item as Reserva).id_reserva)}>
+                <Card style={styles.tarjeta}>
+                  <View style={styles.tarjetaHeader}>
+                    <Text style={styles.numero}>{(item as Reserva).numero_reserva}</Text>
+                    <Badge label={(item as Reserva).estado} tone={toneEstado((item as Reserva).estado)} />
+                  </View>
+                  <Text style={styles.detalle}>Cliente: {(item as Reserva).nombre_cliente}</Text>
+                  <Text style={styles.detalle}>Total: {dinero((item as Reserva).total)}</Text>
+                  <Text style={styles.detalle}>Saldo pendiente: {dinero((item as Reserva).saldo_pendiente)}</Text>
+                  <Text style={styles.verDetalle}>Ver detalle →</Text>
+                </Card>
               </Pressable>
-              {rol === 'administrador' && factura.estado !== 'anulada' && (
-                <Button title="Anular factura" variant="danger" size="sm" onPress={() => confirmarAnulacion(factura.id_factura, factura.numero_factura)} style={styles.anularBtn} />
-              )}
-            </Card>
-          ))
-        ) : (
-          <EmptyState title="No se encontraron facturas" description="Ajusta los filtros o crea una nueva factura." icon="document-text-outline" />
-        )
-      ) : reservas.length ? (
-        reservas.map((reserva) => (
-          <Pressable key={reserva.id_reserva} onPress={() => onDetalleReserva(reserva.id_reserva)}>
-            <Card style={styles.tarjeta}>
-              <View style={styles.tarjetaHeader}>
-                <Text style={styles.numero}>{reserva.numero_reserva}</Text>
-                <Badge label={reserva.estado} tone={toneEstado(reserva.estado)} />
+            )}
+          </View>
+        )}
+        contentContainerStyle={styles.contenedor}
+        keyboardShouldPersistTaps="handled"
+        ListHeaderComponent={
+          <>
+            <ScreenHeader title="Facturas y reservas" subtitle="Consulta y filtra tus operaciones." />
+
+            <View style={styles.tabs}>
+              <Pressable onPress={() => { setVista('facturas'); setEstado(''); }} style={[styles.tab, vista === 'facturas' && styles.tabActivo]}>
+                <Ionicons name="document-text-outline" size={16} color={vista === 'facturas' ? colors.primary : colors.textSecondary} />
+                <Text style={[styles.tabTexto, vista === 'facturas' && styles.tabTextoActivo]}>Facturas</Text>
+              </Pressable>
+              <Pressable onPress={() => { setVista('reservas'); setEstado(''); }} style={[styles.tab, vista === 'reservas' && styles.tabActivo]}>
+                <Ionicons name="calendar-outline" size={16} color={vista === 'reservas' ? colors.primary : colors.textSecondary} />
+                <Text style={[styles.tabTexto, vista === 'reservas' && styles.tabTextoActivo]}>Reservas</Text>
+              </Pressable>
+            </View>
+
+            <Card style={styles.filtros}>
+              {vista === 'facturas' && <Input value={numero} onChangeText={setNumero} placeholder="Número de factura" />}
+              <Input value={cliente} onChangeText={setCliente} placeholder="Cliente (nombre, celular o correo)" />
+              <Text style={styles.etiqueta}>Estado</Text>
+              <View style={styles.estados}>
+                {estados.map((opcion) => (
+                  <Pressable key={opcion || 'todos'} onPress={() => setEstado(opcion)} style={[styles.estadoOpcion, estado === opcion && styles.estadoSeleccionado]}>
+                    <Text style={[styles.estadoTexto, estado === opcion && styles.estadoTextoSeleccionado]}>
+                      {opcion === 'pendiente' && vista === 'facturas' ? 'Fiados' : opcion || 'Todos'}
+                    </Text>
+                  </Pressable>
+                ))}
               </View>
-              <Text style={styles.detalle}>Cliente: {reserva.nombre_cliente}</Text>
-              <Text style={styles.detalle}>Total: {dinero(reserva.total)}</Text>
-              <Text style={styles.detalle}>Saldo pendiente: {dinero(reserva.saldo_pendiente)}</Text>
-              <Text style={styles.verDetalle}>Ver detalle →</Text>
+              {vista === 'facturas' && (
+                <>
+                  <View style={styles.fila}>
+                    <Input value={minimo} onChangeText={setMinimo} placeholder="Monto mínimo" keyboardType="decimal-pad" style={styles.mitad} />
+                    <Input value={maximo} onChangeText={setMaximo} placeholder="Monto máximo" keyboardType="decimal-pad" style={styles.mitad} />
+                  </View>
+                  <View style={styles.fila}>
+                    <Input value={fechaDesde} onChangeText={setFechaDesde} placeholder="Desde (YYYY-MM-DD)" style={styles.mitad} />
+                    <Input value={fechaHasta} onChangeText={setFechaHasta} placeholder="Hasta (YYYY-MM-DD)" style={styles.mitad} />
+                  </View>
+                  <Input value={metodoPago} onChangeText={setMetodoPago} placeholder="Método de pago" />
+                </>
+              )}
+              <View style={styles.botonesFiltros}>
+                <Button title="Aplicar filtros" onPress={() => void cargarRegistros()} fullWidth />
+                <Button title="Exportar CSV" variant="outline" onPress={() => void exportarCSV('facturas.csv', facturas.map((f) => ({ numero: f.numero_factura, total: f.total, estado: f.estado, articulos: f.detalles.length })))} fullWidth />
+              </View>
             </Card>
-          </Pressable>
-        ))
-      ) : (
-        <EmptyState title="No se encontraron reservas" description="Ajusta los filtros o crea una nueva reserva." icon="calendar-outline" />
-      )}
-    </ScrollView>
+
+            {!!mensaje && <Text style={styles.mensaje}>{mensaje}</Text>}
+
+            {cargando ? <ActivityIndicator color={colors.primary} style={styles.cargando} /> : null}
+          </>
+        }
+        ListEmptyComponent={
+          cargando ? undefined : vista === 'facturas' ? (
+            <EmptyState title="No se encontraron facturas" description="Ajusta los filtros o crea una nueva factura." icon="document-text-outline" />
+          ) : (
+            <EmptyState title="No se encontraron reservas" description="Ajusta los filtros o crea una nueva reserva." icon="calendar-outline" />
+          )
+        }
+      />
+    </FadeInView>
   );
 }
 
 function createStyles(colors: any, t: any) {
   return StyleSheet.create({
-  contenedor: { flexGrow: 1, backgroundColor: colors.background, padding: spacing.xl },
+  contenedor: { flexGrow: 1, backgroundColor: colors.background, padding: spacing.xl, paddingBottom: spacing.xxl },
   tabs: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.lg },
   tab: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.md, paddingVertical: spacing.md },
   tabActivo: { backgroundColor: colors.primaryLight, borderColor: colors.primary },
   tabTexto: { color: colors.textSecondary, fontWeight: '600', fontSize: 14 },
   tabTextoActivo: { color: colors.primary },
   filtros: { marginBottom: spacing.lg },
+  botonesFiltros: { gap: spacing.md },
   etiqueta: { ...t.caption, fontWeight: '700', color: colors.textSecondary, marginBottom: spacing.xs, textTransform: 'uppercase', letterSpacing: 0.5 },
   estados: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginBottom: spacing.md },
   estadoOpcion: { paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.full, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },

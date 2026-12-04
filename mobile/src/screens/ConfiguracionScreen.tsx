@@ -5,6 +5,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { API_BASE_URL } from '../config';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
+import { EmptyState } from '../components/EmptyState';
+import { FadeInView } from '../components/FadeInView';
 import { Input } from '../components/Input';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { leerSesion } from '../storage';
@@ -97,7 +99,8 @@ export function ConfiguracionScreen({ rol }: { rol: Rol }) {
   if (cargando) return <View style={styles.centrado}><ActivityIndicator color={colors.primary} size="large" /></View>;
 
   return (
-    <ScrollView contentContainerStyle={styles.contenedor}>
+    <FadeInView style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={styles.contenedor}>
       <ScreenHeader title="Configuración" subtitle="Modifica la información del establecimiento." />
 
       <Card style={styles.seccion}>
@@ -115,6 +118,7 @@ export function ConfiguracionScreen({ rol }: { rol: Rol }) {
       {!!mensaje && <Text style={styles.mensaje}>{mensaje}</Text>}
       {!config && <Text style={styles.ayuda}>Si no existe configuración, debe insertarse manualmente en NeonDB.</Text>}
     </ScrollView>
+    </FadeInView>
   );
 }
 

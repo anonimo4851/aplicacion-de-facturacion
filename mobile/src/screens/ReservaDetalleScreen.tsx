@@ -7,6 +7,8 @@ import * as Sharing from 'expo-sharing';
 import { API_BASE_URL } from '../config';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
+import { EmptyState } from '../components/EmptyState';
+import { FadeInView } from '../components/FadeInView';
 import { Input } from '../components/Input';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { leerSesion } from '../storage';
@@ -153,7 +155,8 @@ export function ReservaDetalleScreen({ idReserva, rol, onCancelada }: Props) {
   );
 
   return (
-    <ScrollView contentContainerStyle={styles.contenedor}>
+    <FadeInView style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={styles.contenedor}>
       <ScreenHeader title={reserva.numero_reserva} subtitle="Comprobante de reserva" />
 
       <Card style={styles.encabezadoCard}>
@@ -236,6 +239,7 @@ export function ReservaDetalleScreen({ idReserva, rol, onCancelada }: Props) {
         )}
       </View>
     </ScrollView>
+    </FadeInView>
   );
 }
 

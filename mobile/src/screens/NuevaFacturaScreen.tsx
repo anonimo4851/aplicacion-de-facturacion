@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { API_BASE_URL } from '../config';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
+import { FadeInView } from '../components/FadeInView';
 import { Input } from '../components/Input';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { leerSesion } from '../storage';
@@ -39,6 +40,7 @@ export function NuevaFacturaScreen({ onCreada }: Props) {
   const [guardando, setGuardando] = useState(false);
   const [mensaje, setMensaje] = useState('');
   const [facturaCreada, setFacturaCreada] = useState<{ id: number; numero: string } | null>(null);
+  const scrollRef = useRef<any>(null);
 
   const total = useMemo(() => lineas.reduce((suma, linea) => suma + Number(linea.articulo.precio_venta) * linea.cantidad, 0), [lineas]);
   const articulosFiltrados = useMemo(() => {
@@ -48,6 +50,11 @@ export function NuevaFacturaScreen({ onCreada }: Props) {
   }, [articulos, buscarArticulo]);
 
   useEffect(() => { void cargarDatos(); }, []);
+  useEffect(() => {
+    if (facturaCreada) {
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
+    }
+  }, [facturaCreada]);
 
   async function cargarDatos() {
     try {
@@ -111,7 +118,8 @@ export function NuevaFacturaScreen({ onCreada }: Props) {
   if (cargando) return <View style={styles.cargando}><ActivityIndicator color={colors.primary} /></View>;
 
   return (
-    <ScrollView contentContainerStyle={styles.contenedor}>
+    <FadeInView style={{ flex: 1 }}>
+      <ScrollView ref={scrollRef} contentContainerStyle={styles.contenedor}>
       <ScreenHeader title="Nueva factura" subtitle="Selecciona el cliente y agrega los artículos de la venta." />
 
       {facturaCreada && (
@@ -223,14 +231,15 @@ export function NuevaFacturaScreen({ onCreada }: Props) {
 
       <Button title={guardando ? 'Guardando...' : tipoVenta === 'fiado' ? 'Confirmar venta fiada' : 'Confirmar factura'} onPress={() => void guardarFactura()} disabled={guardando} fullWidth size="lg" />
     </ScrollView>
+    </FadeInView>
   );
 }
 
 function createStyles(colors: any, t: any) {
   return StyleSheet.create({
-  contenedor: { flexGrow: 1, backgroundColor: colors.background, padding: spacing.xl },
+  contenedor: { flexGrow: 1, backgroundColor: colors.background, padding: spacing.xl, paddingBottom: spacing.xxl },
   cargando: { alignItems: 'center', backgroundColor: colors.background, flex: 1, justifyContent: 'center' },
-  exito: { backgroundColor: colors.successLight, borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.lg },
+  exito: { backgroundColor: colors.successLight, borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.lg, borderWidth: 1, borderColor: colors.success },
   exitoTexto: { color: colors.success, fontWeight: '800', marginBottom: spacing.sm },
   seccion: { marginBottom: spacing.lg },
   seccionTitulo: { ...t.caption, fontWeight: '700', color: colors.textSecondary, marginBottom: spacing.sm, textTransform: 'uppercase', letterSpacing: 0.5 },

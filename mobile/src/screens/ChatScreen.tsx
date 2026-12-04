@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { API_BASE_URL } from '../config';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { EmptyState } from '../components/EmptyState';
+import { FadeInView } from '../components/FadeInView';
 import { Input } from '../components/Input';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { leerSesion } from '../storage';
@@ -91,44 +92,51 @@ export function ChatScreen() {
   if (cargando) return <View style={styles.centrado}><ActivityIndicator color={colors.primary} size="large" /></View>;
 
   return (
-    <View style={styles.contenedor}>
-      <ScreenHeader title="Chat interno" subtitle="Comunícate con otros usuarios del sistema." />
+    <FadeInView style={{ flex: 1 }}>
+      <View style={styles.contenedor}>
+        <ScreenHeader title="Chat interno" subtitle="Comunícate con otros usuarios del sistema." />
 
-      <View style={styles.layout}>
-        <View style={styles.usuarios}>
-          <Text style={styles.seccion}>Usuarios</Text>
-          {usuarios.length ? usuarios.map((u) => (
-            <Pressable key={u.id_usuario} onPress={() => setUsuarioSeleccionado(u)} style={[styles.usuarioItem, usuarioSeleccionado?.id_usuario === u.id_usuario && styles.usuarioActivo]}>
-              <Text style={styles.usuarioNombre}>{u.nombre}</Text>
-              <Text style={styles.usuarioRol}>{u.rol}</Text>
-            </Pressable>
-          )) : <EmptyState title="Sin usuarios" description="No hay otros usuarios activos." icon="people-outline" />}
+        <View style={styles.layout}>
+          <View style={styles.usuarios}>
+            <Text style={styles.seccion}>Usuarios</Text>
+            {usuarios.length ? usuarios.map((u) => (
+              <Pressable key={u.id_usuario} onPress={() => setUsuarioSeleccionado(u)} style={[styles.usuarioItem, usuarioSeleccionado?.id_usuario === u.id_usuario && styles.usuarioActivo]}>
+                <Text style={styles.usuarioNombre}>{u.nombre}</Text>
+                <Text style={styles.usuarioRol}>{u.rol}</Text>
+              </Pressable>
+            )) : <EmptyState title="Sin usuarios" description="No hay otros usuarios activos." icon="people-outline" />}
+          </View>
+
+          <View style={styles.chat}>
+            {usuarioSeleccionado ? (
+              <>
+                <FlatList
+                  data={mensajes}
+                  style={styles.mensajes}
+                  contentContainerStyle={styles.mensajesContenido}
+                  keyExtractor={(item) => String(item.id_mensaje)}
+                  renderItem={({ item }) => (
+                    <View style={[styles.mensaje, item.id_emisor === usuarioSeleccionado.id_usuario ? styles.mensajeRecibido : styles.mensajeEnviado]}>
+                      <Text style={[styles.mensajeTexto, item.id_emisor !== usuarioSeleccionado.id_usuario && { color: colors.text }]}>{item.mensaje}</Text>
+                      <Text style={styles.mensajeFecha}>{new Date(item.fecha_envio).toLocaleString('es-CO')}</Text>
+                    </View>
+                  )}
+                  ListEmptyComponent={<EmptyState title="Sin mensajes" description="Inicia la conversación." icon="chatbubble-outline" />}
+                />
+                <View style={styles.envio}>
+                  <Input value={nuevoMensaje} onChangeText={setNuevoMensaje} placeholder="Escribe un mensaje..." style={styles.entradaMensaje} />
+                  <Button title={enviando ? 'Enviando...' : 'Enviar'} onPress={() => void enviar()} disabled={enviando || !nuevoMensaje.trim()} />
+                </View>
+              </>
+            ) : (
+              <EmptyState title="Selecciona un usuario" description="Elige un usuario para chatear." icon="chatbubbles-outline" />
+            )}
+          </View>
         </View>
 
-        <View style={styles.chat}>
-          {usuarioSeleccionado ? (
-            <>
-              <ScrollView style={styles.mensajes} contentContainerStyle={styles.mensajesContenido}>
-                {mensajes.length ? mensajes.map((m) => (
-                  <View key={m.id_mensaje} style={[styles.mensaje, m.id_emisor === usuarioSeleccionado.id_usuario ? styles.mensajeRecibido : styles.mensajeEnviado]}>
-                    <Text style={[styles.mensajeTexto, m.id_emisor !== usuarioSeleccionado.id_usuario && { color: colors.text }]}>{m.mensaje}</Text>
-                    <Text style={styles.mensajeFecha}>{new Date(m.fecha_envio).toLocaleString('es-CO')}</Text>
-                  </View>
-                )) : <EmptyState title="Sin mensajes" description="Inicia la conversación." icon="chatbubble-outline" />}
-              </ScrollView>
-              <View style={styles.envio}>
-                <Input value={nuevoMensaje} onChangeText={setNuevoMensaje} placeholder="Escribe un mensaje..." style={styles.entradaMensaje} />
-                <Button title={enviando ? 'Enviando...' : 'Enviar'} onPress={() => void enviar()} disabled={enviando || !nuevoMensaje.trim()} />
-              </View>
-            </>
-          ) : (
-            <EmptyState title="Selecciona un usuario" description="Elige un usuario para chatear." icon="chatbubbles-outline" />
-          )}
-        </View>
+        {!!mensajeError && <Text style={styles.error}>{mensajeError}</Text>}
       </View>
-
-      {!!mensajeError && <Text style={styles.error}>{mensajeError}</Text>}
-    </View>
+    </FadeInView>
   );
 }
 

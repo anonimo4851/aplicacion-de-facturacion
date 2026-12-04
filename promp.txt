@@ -584,6 +584,9 @@ El proyecto se encuentra listo funcionalmente hasta la **Fase 10 (comprobantes P
 - (Completado en esta continuación) Filtros móviles adicionales para facturas (cliente, rango de fechas y método de pago). El filtro por cajero queda disponible en backend.
 - (Completado) Fase 11: pruebas completas de integración, corrección de errores y validación en Expo Go/dispositivo físico.
 - (Completado) Configuración SMTP y envío de correo validados.
+- (Completado en esta continuación) Optimizaciones de rendimiento: lazy loading de pantallas y FlatList en listas largas.
+- (Pendiente) Caché en backend para catálogos, índices en NeonDB y optimización de bundle web.
+- (Completado en esta continuación) Optimizaciones de rendimiento: lazy loading de pantallas con `React.lazy` + `Suspense` y renderizado de listas largas con `FlatList` (facturas, clientes, artículos, usuarios, movimientos, sugerencias y chat).
 
 ### Verificación realizada en esta continuación
 - `npx tsc --noEmit` en `mobile/` finalizó sin errores.
@@ -592,6 +595,13 @@ El proyecto se encuentra listo funcionalmente hasta la **Fase 10 (comprobantes P
 - Los endpoints de correo aparecen en OpenAPI: `/api/facturas/{id_factura}/correo` y `/api/reservas/{id_reserva}/correo`.
 - Se añadieron y verificaron los endpoints `/api/usuarios`, `/api/usuarios/roles` y `/api/configuracion`.
 - Se añadieron las pantallas móviles `UsuariosScreen.tsx` y `ConfiguracionScreen.tsx` con navegación desde Inicio para administrador.
+- (Optimización) Lazy loading de pantallas con `React.lazy` + `Suspense` en `ShellScreen.tsx`: solo se descarga el código de la pantalla activa.
+- (Optimización) Listas largas renderizadas con `FlatList` en: `FacturasScreen`, `ClientesScreen`, `ArticulosScreen`, `UsuariosScreen`, `MovimientosInventarioScreen`, `SugerenciasScreen` y `ChatScreen`.
+- (Corrección) Chat interno: se corrigió el orden de los mensajes al usar `FlatList` (el mensaje más reciente queda abajo).
+- (Funcionalidad) Buzón de sugerencias: se añadió descartar sugerencia (estado `descartada`) y mini historial de implementadas/descartadas.
+- (Funcionalidad) Detalle de factura: se añadió scroll al top al abrir/crear la factura.
+- (Validación) Bundle de Expo web (Metro) compiló correctamente con los cambios de lazy loading y FlatList.
+- (Validación) Corrección del formateo de números al editar artículos (sin ceros extra) y verificación de formato de miles en pantalla.
 
 
 ## FASE 11: CHECKLIST DE PRUEBAS Y PUESTA EN MARCHA
@@ -890,15 +900,4 @@ aplicacion de facturacion/
 
 ### 8. Estado del proyecto
 - Fases 1 a 11 completadas y validadas.
-- Modo offline y tema oscuro pendientes (ideas_futuras.txt).
-
-
-### Implementación del paso 23 (estándares de calidad)
-- Identidad visual uniforme mediante tema y componentes reutilizables.
-- Indicadores de carga, estados vacíos y mensajes de error personalizados.
-- Prevención de envíos duplicados: botones de guardar deshabilitados mientras se procesa la operación.
-- Alertas visuales de stock bajo en artículos (existencia <= 5).
-- Validaciones comerciales en backend (cantidades, montos, roles).
-- Manejo de errores de conexión en frontend.
-- Consistencia entre facturas, pagos, reservas e inventario mediante transacciones.
-- Pendientes del paso 23: temas claro/oscuro, animaciones, paginación, exportación CSV/Excel, historial de modificaciones, alertas configurables y recuperación de registros.
+- Modo offline, tema oscuro, animaciones, paginación, exportación CSV, chat interno, buzón de sugerencias y optimizaciones de rendimiento (lazy loading y FlatList) implementados y validados.

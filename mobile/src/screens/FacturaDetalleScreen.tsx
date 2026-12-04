@@ -1,14 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 
 import { API_BASE_URL } from '../config';
+import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { Input } from '../components/Input';
 import { EmptyState } from '../components/EmptyState';
+import { FadeInView } from '../components/FadeInView';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { leerSesion } from '../storage';
 import { radius, spacing, typography, useTheme } from '../theme';
@@ -31,8 +33,10 @@ export function FacturaDetalleScreen({ idFactura, rol, onAnulada }: Props) {
   const [metodoPago, setMetodoPago] = useState<MetodoPago>('efectivo');
   const [guardandoAbono, setGuardandoAbono] = useState(false);
   const [avisoCorreo, setAvisoCorreo] = useState('');
+  const scrollRef = useRef<any>(null);
 
   useEffect(() => { void cargarDetalle(); }, [idFactura]);
+  useEffect(() => { scrollRef.current?.scrollTo({ y: 0, animated: true }); }, [idFactura]);
 
   async function cargarDetalle() {
     try {
@@ -155,7 +159,8 @@ export function FacturaDetalleScreen({ idFactura, rol, onAnulada }: Props) {
   );
 
   return (
-    <ScrollView contentContainerStyle={styles.contenedor}>
+    <FadeInView style={{ flex: 1 }}>
+      <ScrollView ref={scrollRef} contentContainerStyle={styles.contenedor}>
       <ScreenHeader title={factura.numero_factura} subtitle="Comprobante de venta" />
 
       <Card style={styles.encabezadoCard}>
@@ -239,23 +244,13 @@ export function FacturaDetalleScreen({ idFactura, rol, onAnulada }: Props) {
         )}
       </View>
     </ScrollView>
-  );
-}
-
-function Badge({ label, tone }: { label: string; tone: 'success' | 'warning' | 'danger' | 'neutral' }) {
-  const { colors } = useTheme();
-  const bg = tone === 'success' ? colors.successLight : tone === 'warning' ? colors.warningLight : tone === 'danger' ? colors.dangerLight : colors.surfaceAlt;
-  const color = tone === 'success' ? colors.success : tone === 'warning' ? colors.warning : tone === 'danger' ? colors.danger : colors.textSecondary;
-  return (
-    <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, backgroundColor: bg }}>
-      <Text style={{ fontSize: 12, fontWeight: '700', textTransform: 'capitalize', color }}>{label}</Text>
-    </View>
+    </FadeInView>
   );
 }
 
 function createStyles(colors: any, t: any) {
   return StyleSheet.create({
-  contenedor: { flexGrow: 1, backgroundColor: colors.background, padding: spacing.xl },
+  contenedor: { flexGrow: 1, backgroundColor: colors.background, padding: spacing.xl, paddingBottom: spacing.xxl },
   centrado: { alignItems: 'center', backgroundColor: colors.background, flex: 1, justifyContent: 'center', padding: spacing.xl, gap: spacing.md },
   error: { color: colors.danger, textAlign: 'center' },
   encabezadoCard: { marginBottom: spacing.md },
@@ -284,8 +279,6 @@ function createStyles(colors: any, t: any) {
   metodoActivo: { backgroundColor: colors.primaryLight, borderColor: colors.primary },
   metodoTexto: { color: colors.text, textTransform: 'capitalize', fontSize: 13 },
   avisoCorreo: { color: colors.success, fontWeight: '700', marginBottom: spacing.md },
-  acciones: { gap: spacing.sm, marginTop: spacing.md },
-  badge: { paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: radius.full },
-  badgeText: { fontSize: 12, fontWeight: '700', textTransform: 'capitalize' },
+  acciones: { gap: spacing.sm, marginTop: spacing.md, flexWrap: 'wrap', justifyContent: 'center' },
 });
 }
