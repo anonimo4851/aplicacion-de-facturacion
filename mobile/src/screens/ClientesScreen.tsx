@@ -127,8 +127,8 @@ export function ClientesScreen({ rol }: Props) {
   }
 
   return (
-    <FadeInView style={{ flex: 1 }}>
-      <FlatList
+    <FadeInView style={{ flex: 1, backgroundColor: colors.background }}>
+      <FlatList showsVerticalScrollIndicator style={{ flex: 1 }}
         data={clientes}
         keyExtractor={(item) => String(item.id_cliente)}
         renderItem={({ item }) => (

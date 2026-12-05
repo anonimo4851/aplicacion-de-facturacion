@@ -30,7 +30,7 @@ export function InicioScreen({ nombre, rol, onSalir, onModulo }: Props) {
   const styles = useMemo(() => createStyles(colors, t), [colors, t]);
 
   return (
-    <ScrollView contentContainerStyle={styles.contenedor}>
+    <ScrollView showsVerticalScrollIndicator contentContainerStyle={styles.contenedor}>
       <FadeInView>
       <View style={styles.hero}>
         <View>

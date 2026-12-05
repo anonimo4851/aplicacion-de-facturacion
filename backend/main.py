@@ -42,13 +42,19 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         ip = request.client.host if request.client else "desconocido"
         ahora = time.time()
         inicio_ventana = ahora - self.window_seconds
-        self._requests[ip] = [t for t in self._requests[ip] if t > inicio_ventana]
-        if len(self._requests[ip]) >= self.max_requests:
+        solicitudes = [t for t in self._requests[ip] if t > inicio_ventana]
+        if len(solicitudes) >= self.max_requests:
             return JSONResponse(
                 status_code=429,
                 content={"detail": "Demasiadas solicitudes. Intente de nuevo en unos segundos."},
             )
-        self._requests[ip].append(ahora)
+        solicitudes.append(ahora)
+        self._requests[ip] = solicitudes
+        # Evita que el diccionario crezca sin límite en servidores de larga duración.
+        if len(self._requests) > 1024:
+            for clave, marcas in list(self._requests.items()):
+                if not marcas or marcas[-1] <= inicio_ventana:
+                    self._requests.pop(clave, None)
         return await call_next(request)
 
 app = FastAPI(

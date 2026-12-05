@@ -99,8 +99,8 @@ export function ConfiguracionScreen({ rol }: { rol: Rol }) {
   if (cargando) return <View style={styles.centrado}><ActivityIndicator color={colors.primary} size="large" /></View>;
 
   return (
-    <FadeInView style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={styles.contenedor}>
+    <FadeInView style={{ flex: 1, backgroundColor: colors.background }}>
+      <ScrollView showsVerticalScrollIndicator contentContainerStyle={styles.contenedor}>
       <ScreenHeader title="Configuración" subtitle="Modifica la información del establecimiento." />
 
       <Card style={styles.seccion}>

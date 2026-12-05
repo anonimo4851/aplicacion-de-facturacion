@@ -6,6 +6,7 @@ import { API_BASE_URL } from '../config';
 import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
+import { CategoriaPicker } from '../components/CategoriaPicker';
 import { EmptyState } from '../components/EmptyState';
 import { FadeInView } from '../components/FadeInView';
 import { Input } from '../components/Input';
@@ -34,20 +35,25 @@ export function FacturasScreen({ rol, onDetalle, onDetalleReserva }: Props) {
   const [fechaDesde, setFechaDesde] = useState('');
   const [fechaHasta, setFechaHasta] = useState('');
   const [metodoPago, setMetodoPago] = useState('');
+  const [categoria, setCategoria] = useState('');
+  const [categoriaSin, setCategoriaSin] = useState(false);
+  const [categorias, setCategorias] = useState<{ id_categoria: number; nombre: string }[]>([]);
   const [cargando, setCargando] = useState(true);
   const [mensaje, setMensaje] = useState('');
   const estados = vista === 'facturas' ? ['', 'pendiente', 'pagada', 'anulada'] : ['', 'pendiente', 'abonada', 'pagada', 'cancelada'];
 
-  async function cargarRegistros() {
+  async function cargarRegistros(vistaActual = vista, categoriaActual = categoria, sinCategoriaActual = categoriaSin) {
     setCargando(true);
     setMensaje('');
     try {
       const token = await leerSesion('token_sesion');
       const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
-      if (vista === 'reservas') {
+      if (vistaActual === 'reservas') {
         const parametros = new URLSearchParams();
         if (estado) parametros.set('estado', estado);
         if (cliente.trim()) parametros.set('cliente', cliente.trim());
+        if (categoriaActual.trim()) parametros.set('categoria', categoriaActual.trim());
+        if (sinCategoriaActual) parametros.set('sin_categoria', 'true');
         const consulta = parametros.toString() ? `?${parametros.toString()}` : '';
         const respuesta = await fetch(`${API_BASE_URL}/api/reservas${consulta}`, { headers });
         const datos = await respuesta.json();
@@ -63,6 +69,8 @@ export function FacturasScreen({ rol, onDetalle, onDetalleReserva }: Props) {
         if (fechaDesde.trim()) parametros.set('fecha_desde', fechaDesde.trim());
         if (fechaHasta.trim()) parametros.set('fecha_hasta', fechaHasta.trim());
         if (metodoPago.trim()) parametros.set('metodo_pago', metodoPago.trim());
+        if (categoriaActual.trim()) parametros.set('categoria', categoriaActual.trim());
+        if (sinCategoriaActual) parametros.set('sin_categoria', 'true');
         const consulta = parametros.toString() ? `?${parametros.toString()}` : '';
         const respuesta = await fetch(`${API_BASE_URL}/api/facturas${consulta}`, { headers });
         const datos = await respuesta.json();
@@ -77,6 +85,16 @@ export function FacturasScreen({ rol, onDetalle, onDetalleReserva }: Props) {
   }
 
   useEffect(() => { void cargarRegistros(); }, [vista]);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const token = await leerSesion('token_sesion');
+        const respuesta = await fetch(`${API_BASE_URL}/api/categorias`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+        if (respuesta.ok) setCategorias(await respuesta.json());
+      } catch { /* sin categorías */ }
+    })();
+  }, []);
 
   function confirmarAnulacion(idFactura: number, numeroFactura: string) {
     const mensaje = `¿Deseas anular la factura ${numeroFactura}? Su inventario será devuelto y se conservará el historial.`;
@@ -112,8 +130,8 @@ export function FacturasScreen({ rol, onDetalle, onDetalleReserva }: Props) {
   const lista: Array<Factura | Reserva> = vista === 'facturas' ? facturas : reservas;
 
   return (
-    <FadeInView style={{ flex: 1 }}>
-      <FlatList
+    <FadeInView style={{ flex: 1, backgroundColor: colors.background }}>
+      <FlatList showsVerticalScrollIndicator style={{ flex: 1 }}
         data={lista}
         keyExtractor={(item) => (vista === 'facturas' ? String((item as Factura).id_factura) : String((item as Reserva).id_reserva))}
         renderItem={({ item }) => (
@@ -180,6 +198,14 @@ export function FacturasScreen({ rol, onDetalle, onDetalleReserva }: Props) {
                   </Pressable>
                 ))}
               </View>
+              <Text style={styles.etiqueta}>Categoría</Text>
+              <CategoriaPicker
+                categorias={categorias}
+                seleccionada={categoriaSin ? 'Sin categoría' : categoria}
+                onSeleccionar={(c) => { setCategoria(c.nombre); setCategoriaSin(false); void cargarRegistros(vista, c.nombre, false); }}
+                onSinCategoria={() => { setCategoria(''); setCategoriaSin(true); void cargarRegistros(vista, '', true); }}
+                onLimpiar={() => { setCategoria(''); setCategoriaSin(false); void cargarRegistros(vista, '', false); }}
+              />
               {vista === 'facturas' && (
                 <>
                   <View style={styles.fila}>
@@ -195,7 +221,9 @@ export function FacturasScreen({ rol, onDetalle, onDetalleReserva }: Props) {
               )}
               <View style={styles.botonesFiltros}>
                 <Button title="Aplicar filtros" onPress={() => void cargarRegistros()} fullWidth />
-                <Button title="Exportar CSV" variant="outline" onPress={() => void exportarCSV('facturas.csv', facturas.map((f) => ({ numero: f.numero_factura, total: f.total, estado: f.estado, articulos: f.detalles.length })))} fullWidth />
+                <Button title="Exportar CSV" variant="outline" onPress={() => void exportarCSV(vista === 'facturas' ? 'facturas.csv' : 'reservas.csv', vista === 'facturas'
+                  ? facturas.map((f) => ({ numero: f.numero_factura, total: f.total, estado: f.estado, articulos: f.detalles.length }))
+                  : reservas.map((r) => ({ numero: r.numero_reserva, cliente: r.nombre_cliente, total: r.total, abonado: r.total_abonado, saldo: r.saldo_pendiente, estado: r.estado })))} fullWidth />
               </View>
             </Card>
 

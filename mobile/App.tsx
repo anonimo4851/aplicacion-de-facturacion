@@ -8,12 +8,23 @@ import { eliminarSesion, leerSesion } from './src/storage';
 import { ThemeProvider, useTheme } from './src/theme';
 import type { Sesion } from './src/types';
 import { API_BASE_URL } from './src/config';
+import { instalarAvisosWeb } from './src/utils/avisos';
 
 export default function App() {
   return (
     <ThemeProvider>
-      <AppContent />
+      <AppRoot />
     </ThemeProvider>
+  );
+}
+
+function AppRoot() {
+  const { colors } = useTheme();
+  useEffect(() => { instalarAvisosWeb(); }, []);
+  return (
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
+      <AppContent />
+    </View>
   );
 }
 
@@ -74,5 +85,6 @@ function AppContent() {
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1, width: '100%', overflow: 'hidden' },
   cargando: { alignItems: 'center', flex: 1, justifyContent: 'center' },
 });

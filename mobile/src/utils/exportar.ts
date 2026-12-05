@@ -1,4 +1,3 @@
-import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 
@@ -23,9 +22,10 @@ export async function exportarCSV(nombreArchivo: string, filas: Array<Record<str
     return;
   }
 
-  const uri = `${FileSystem.Paths.cache.uri}/${nombreArchivo}`;
-  await FileSystem.writeAsStringAsync(uri, csv, { encoding: FileSystem.EncodingType.UTF8 });
+  const { File, Paths } = await import('expo-file-system');
+  const archivo = new File(Paths.cache, nombreArchivo);
+  await archivo.write(csv);
   if (await Sharing.isAvailableAsync()) {
-    await Sharing.shareAsync(uri, { mimeType: 'text/csv', dialogTitle: 'Exportar CSV' });
+    await Sharing.shareAsync(archivo.uri, { mimeType: 'text/csv', dialogTitle: 'Exportar CSV' });
   }
 }

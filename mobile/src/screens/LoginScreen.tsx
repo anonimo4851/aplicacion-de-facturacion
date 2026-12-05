@@ -99,7 +99,7 @@ export function LoginScreen({ onSesionIniciada }: Props) {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.contenedor}>
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+      <ScrollView showsVerticalScrollIndicator contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <FadeInView>
         <View style={styles.hero}>
           <View style={styles.logo}>

@@ -3,6 +3,7 @@ import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Switch, Text
 import { Ionicons } from '@expo/vector-icons';
 
 import { API_BASE_URL } from '../config';
+import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { EmptyState } from '../components/EmptyState';
@@ -139,8 +140,8 @@ export function UsuariosScreen({ rol }: { rol: Rol }) {
   if (cargando) return <View style={styles.centrado}><ActivityIndicator color={colors.primary} size="large" /></View>;
 
   return (
-    <FadeInView style={{ flex: 1 }}>
-      <FlatList
+    <FadeInView style={{ flex: 1, backgroundColor: colors.background }}>
+      <FlatList showsVerticalScrollIndicator style={{ flex: 1 }}
       data={usuarios}
       keyExtractor={(item) => String(item.id_usuario)}
       renderItem={({ item }) => (
@@ -203,17 +204,6 @@ export function UsuariosScreen({ rol }: { rol: Rol }) {
       }
     />
     </FadeInView>
-  );
-}
-
-function Badge({ label, tone }: { label: string; tone: 'success' | 'danger' | 'neutral' }) {
-  const { colors } = useTheme();
-  const bg = tone === 'success' ? colors.successLight : tone === 'danger' ? colors.dangerLight : colors.surfaceAlt;
-  const color = tone === 'success' ? colors.success : tone === 'danger' ? colors.danger : colors.textSecondary;
-  return (
-    <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, backgroundColor: bg }}>
-      <Text style={{ fontSize: 12, fontWeight: '700', textTransform: 'capitalize', color }}>{label}</Text>
-    </View>
   );
 }
 

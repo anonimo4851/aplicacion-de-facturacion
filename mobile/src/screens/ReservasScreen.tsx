@@ -105,8 +105,8 @@ export function ReservasScreen({ onCreada }: Props) {
   if (cargando) return <View style={styles.cargando}><ActivityIndicator color={colors.primary} /></View>;
 
   return (
-    <FadeInView style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={styles.contenedor}>
+    <FadeInView style={{ flex: 1, backgroundColor: colors.background }}>
+      <ScrollView showsVerticalScrollIndicator contentContainerStyle={styles.contenedor}>
       <ScreenHeader title="Nueva reserva" subtitle="Reserva artículos y registra un abono inicial opcional." />
 
       {reservaCreada && (

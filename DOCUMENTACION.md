@@ -1,230 +1,361 @@
-# DOCUMENTACIÓN DETALLADA DEL PROYECTO
+# Documentación: aplicación de facturación, inventario y reservas
 
-## 1. Estructura general
+Aplicación de punto de venta (POS) para una mueblería o comercio: facturas, fiados, reservas, abonos, inventario, clientes, comprobantes y administración de usuarios.
 
-### Raíz
-- `backend/` — API FastAPI.
-- `mobile/` — App React Native / Expo.
-- `requirements.txt` — dependencias Python.
-- `.env` — variables de entorno locales (no versionado).
-- `.gitignore` — archivos ignorados por Git.
-- `promp.txt` — prompt maestro y documentación.
-- `ideas_futuras.txt` — mejoras futuras.
-- `iniciar_local.sh` — script para iniciar backend + web en local.
-- `publicar.sh` — script para publicar backend + web.
-- `comando para iniciar el sistema.txt` — comandos manuales.
-- `DOCUMENTACION.md` — este archivo.
+> Esta documentación está pensada para que **cualquier persona o empresa** pueda instalar, personalizar y operar la aplicación sin depender del autor original.
 
 ---
 
-## 2. Backend (FastAPI)
+## 1. Qué hace la aplicación
 
-### 2.1. Archivos principales
-
-#### `backend/main.py`
-- **Función**: punto de entrada de la API.
-- **Responsabilidad**: crea la app FastAPI, configura CORS, rate limiting, gzip, registra routers y expone `/api/salud`.
-- **Routers registrados**: clientes, catálogo, autenticación, configuración, facturas, reservas, usuarios.
-
-#### `backend/config.py`
-- **Función**: carga variables de entorno.
-- **Clase `Configuracion`**: define `database_url`, `jwt_secret`, `jwt_expiracion_minutos`, `entorno`, `permitir_origenes`, `correo_remitente`, `smtp_host`, `smtp_puerto`, `smtp_usuario`, `smtp_contrasena`, `smtp_usar_tls`.
-- **Función `obtener_configuracion()`**: devuelve la configuración cacheada.
-
-#### `backend/database.py`
-- **Función**: conexión a PostgreSQL/NeonDB.
-- **`obtener_motor()`**: crea el engine SQLAlchemy.
-- **`obtener_sesion()`**: entrega una sesión por solicitud.
-- **`comprobar_conexion()`**: ejecuta `SELECT 1`.
-
-#### `backend/models.py`
-- **Función**: modelos SQLAlchemy de tablas existentes.
-- **Clases**: `Rol`, `Usuario`, `Cliente`, `Categoria`, `Articulo`, `Factura`, `DetalleFactura`, `Reserva`, `DetalleReserva`, `Pago`, `MovimientoInventario`, `RegistroNotificacion`, `ConfiguracionEstablecimiento`.
-- **Regla**: no usan `Base.metadata.create_all()`.
-
-#### `backend/schemas.py`
-- **Función**: validación Pydantic de datos de negocio.
-- **Esquemas**: clientes, categorías, artículos, facturas, reservas, abonos, configuración.
-
-#### `backend/auth_schemas.py`
-- **Función**: esquemas de autenticación y usuarios.
-- **Esquemas**: `InicioSesion`, `TokenRespuesta`, `UsuarioCrear`, `UsuarioActualizar`, `UsuarioRespuesta`, `RolRespuesta`.
-
-#### `backend/security.py`
-- **Función**: seguridad y autenticación.
-- **`verificar_contrasena()`**: verifica Argon2.
-- **`generar_hash()`**: genera hash Argon2.
-- **`crear_token()`**: genera JWT.
-- **`obtener_usuario_actual()`**: valida token y carga usuario.
-- **`exigir_roles()`**: valida roles.
-- **`autenticar_usuario()`**: busca usuario por nombre o correo.
-
-#### `backend/generar_hash.py`
-- **Función**: utilidad para generar un hash desde consola.
-
-#### `backend/rate_limit.py`
-- **Función**: instancia compartida de `Limiter` para rate limiting.
-
-### 2.2. Rutas (endpoints)
-
-#### `backend/routes/auth.py`
-- `POST /api/autenticacion/iniciar-sesion`: login, devuelve JWT.
-- `GET /api/autenticacion/yo`: devuelve usuario autenticado y rol.
-
-#### `backend/routes/catalogo.py`
-- `GET /api/categorias`: listar categorías (admin).
-- `POST /api/categorias`: crear categoría (admin).
-- `PATCH /api/categorias/{id}`: actualizar (admin).
-- `DELETE /api/categorias/{id}`: desactivar (admin).
-- `GET /api/articulos`: listar/buscar artículos.
-- `POST /api/articulos`: crear (admin).
-- `PATCH /api/articulos/{id}`: actualizar (admin).
-- `DELETE /api/articulos/{id}`: desactivar (admin).
-- `GET /api/movimientos-inventario`: historial de movimientos (admin).
-
-#### `backend/routes/clientes.py`
-- `GET /api/clientes`: listar/buscar.
-- `POST /api/clientes`: crear.
-- `GET /api/clientes/{id}`: consultar.
-- `PATCH /api/clientes/{id}`: actualizar.
-- `DELETE /api/clientes/{id}`: eliminar (admin).
-
-#### `backend/routes/facturas.py`
-- `GET /api/facturas`: listar con filtros.
-- `POST /api/facturas`: crear factura.
-- `GET /api/facturas/{id}`: detalle.
-- `POST /api/facturas/{id}/abonos`: registrar abono.
-- `DELETE /api/facturas/{id}`: anular (admin).
-- `POST /api/facturas/{id}/correo`: enviar comprobante por correo.
-
-#### `backend/routes/reservas.py`
-- `GET /api/reservas`: listar con filtros.
-- `POST /api/reservas`: crear reserva.
-- `GET /api/reservas/{id}`: detalle.
-- `POST /api/reservas/{id}/abonos`: registrar abono.
-- `DELETE /api/reservas/{id}`: cancelar.
-- `POST /api/reservas/{id}/correo`: enviar comprobante por correo.
-
-#### `backend/routes/usuarios.py`
-- `GET /api/usuarios`: listar (admin).
-- `POST /api/usuarios`: crear (admin).
-- `PATCH /api/usuarios/{id}`: actualizar (admin).
-- `DELETE /api/usuarios/{id}`: desactivar (admin).
-- `GET /api/usuarios/roles`: listar roles (admin).
-
-#### `backend/routes/configuracion.py`
-- `GET /api/configuracion`: consultar establecimiento.
-- `PATCH /api/configuracion`: actualizar (admin).
-
-### 2.3. Servicios
-- `backend/services/correo.py`: envío SMTP con TLS.
+- Registra **facturas** de contado o fiadas, con uno o varios artículos, y descuenta el inventario de forma transaccional.
+- Permite **anular facturas** devolviendo el inventario.
+- Registra **abonos** sobre facturas fiadas, con historial de pagos y saldo pendiente.
+- Crea **reservas** con abono inicial, saldo pendiente, abonos posteriores y cancelación (con devolución de inventario).
+- Genera **comprobantes**: PDF para imprimir/compartir, mensaje preparado para **WhatsApp personal** (`wa.me`) y **correo por SMTP** enviado desde el backend.
+- Administra **inventario**: artículos, categorías, existencias, alertas de stock bajo e historial de movimientos.
+- Administra **clientes** y **usuarios con roles** (administrador / cajero).
+- Incluye **chat interno** entre usuarios y un **buzón de sugerencias**.
+- Funciona en **web** (Expo Web) y en **Android/iOS** (Expo Go o APK).
+- Tiene **tema claro/oscuro**, animaciones, diseño adaptable a celular/tablet/escritorio, **modo offline básico** (caché de artículos y clientes), exportación **CSV** y barras de búsqueda.
 
 ---
 
-## 3. Frontend (React Native / Expo)
+## 2. Arquitectura
 
-### 3.1. Archivos principales
+```
+┌─────────────────────┐        HTTPS/JSON        ┌──────────────────────┐        SQL        ┌──────────────────┐
+│ App (React Native / │ ───────────────────────► │ Backend (FastAPI +   │ ────────────────► │ Base de datos     │
+│ Expo, web o móvil)  │ ◄─────────────────────── │ SQLAlchemy + JWT)    │ ◄──────────────── │ PostgreSQL/NeonDB │
+└─────────────────────┘                          └──────────────────────┘                   └──────────────────┘
+```
 
-#### `mobile/App.tsx`
-- **Función**: entrada de la app.
-- **Responsabilidad**: proveedor de tema, restauración de sesión, navegación principal (Shell).
-
-#### `mobile/app.json`
-- **Función**: configuración de Expo (nombre, icono, plugins, package Android).
-
-#### `mobile/src/config.ts`
-- **Función**: URL base de la API (`EXPO_PUBLIC_API_URL`).
-
-#### `mobile/src/storage.ts`
-- **Función**: almacenamiento seguro de sesión (SecureStore en móvil, localStorage en web).
-
-#### `mobile/src/theme.tsx`
-- **Función**: tema claro/oscuro, colores, espaciado, radios, tipografía, proveedor de tema.
-
-#### `mobile/src/types.ts`
-- **Función**: tipos TypeScript (Sesion, Articulo, Cliente, Factura, Reserva, etc.).
-
-### 3.2. Componentes reutilizables
-
-- `Button.tsx`: botón con variantes y animación de escala.
-- `Card.tsx`: contenedor con sombra.
-- `Input.tsx`: campo con etiqueta y error.
-- `Badge.tsx`: estado visual.
-- `EmptyState.tsx`: estado vacío.
-- `ScreenHeader.tsx`: encabezado de pantalla.
-- `FadeInView.tsx`: animación de entrada.
-- `Sidebar.tsx`: menú lateral.
-- `Topbar.tsx`: barra superior.
-
-### 3.3. Pantallas
-
-- `LoginScreen.tsx`: inicio de sesión, conteo de intentos y bloqueo temporal.
-- `ShellScreen.tsx`: layout principal con sidebar, topbar y contenido.
-- `InicioScreen.tsx`: dashboard con saludo, fecha y accesos rápidos.
-- `ArticulosScreen.tsx`: gestión de artículos y categorías, stock bajo, exportación CSV, offline básico.
-- `ClientesScreen.tsx`: gestión de clientes, exportación CSV, offline básico.
-- `NuevaFacturaScreen.tsx`: creación de facturas, banner de éxito.
-- `FacturasScreen.tsx`: consulta y filtros, exportación CSV.
-- `FacturaDetalleScreen.tsx`: detalle, abonos, anulación, PDF, correo, WhatsApp.
-- `ReservasScreen.tsx`: creación de reservas, banner de éxito.
-- `ReservaDetalleScreen.tsx`: detalle, abonos, cancelación, PDF, correo, WhatsApp.
-- `UsuariosScreen.tsx`: gestión de usuarios.
-- `ConfiguracionScreen.tsx`: configuración del establecimiento.
-- `MovimientosInventarioScreen.tsx`: historial de movimientos.
-- `ModuloScreen.tsx`: placeholder.
-
-### 3.4. Utilidades
-
-- `src/utils/exportar.ts`: exportación CSV (web y móvil).
-- `src/utils/red.ts`: detección de conexión.
-- `src/utils/cache.ts`: caché local para modo offline.
+- La app **nunca** se conecta directamente a la base de datos ni guarda sus credenciales.
+- El backend valida roles, cálculos y transacciones.
+- La estructura de la base de datos la crea el administrador manualmente con SQL (ver sección 4); la aplicación solo opera sobre tablas existentes.
 
 ---
 
-## 4. Base de datos (NeonDB / PostgreSQL)
+## 3. Funcionalidades por módulo
 
-Tablas:
-- `roles`: id_rol, nombre, descripcion.
-- `usuarios`: id_usuario, id_rol, nombre_usuario, nombre, apellido, correo, contrasena, activo, fecha_registro.
-- `clientes`: id_cliente, nombre, apellido, edad, celular, correo, fecha_registro.
-- `categorias`: id_categoria, nombre, descripcion, activa.
-- `articulos`: id_articulo, id_categoria, codigo, nombre, descripcion, precio_compra, precio_venta, existencia, activo, fecha_registro.
-- `facturas`: id_factura, numero_factura, id_cliente, id_usuario, fecha_emision, subtotal, total, estado, observaciones.
-- `detalles_factura`: id_detalle, id_factura, id_articulo, cantidad, precio_unitario, subtotal.
-- `reservas`: id_reserva, numero_reserva, id_cliente, id_usuario, fecha_reserva, total, total_abonado, saldo_pendiente, estado, observaciones.
-- `detalles_reserva`: id_detalle_reserva, id_reserva, id_articulo, cantidad, precio_unitario, subtotal.
-- `pagos`: id_pago, id_factura, id_reserva, id_usuario, monto, metodo_pago, fecha_pago, referencia, observaciones.
-- `movimientos_inventario`: id_movimiento, id_articulo, id_usuario, tipo_movimiento, cantidad, descripcion, fecha_movimiento.
-- `registros_notificaciones`: id_notificacion, id_cliente, id_factura, id_reserva, tipo, destinatario, mensaje, estado, fecha_registro.
-- `configuracion_establecimiento`: id_configuracion, nombre_establecimiento, identificacion, telefono, correo, direccion, ciudad, pais, moneda.
+### Autenticación y roles
+- Inicio de sesión con **nombre de usuario o correo** y contraseña (hash Argon2).
+- Sesión con **JWT** (expiración configurable, 8 horas por defecto), guardada con SecureStore (móvil) o localStorage (web).
+- Roles:
+  - **administrador**: todo.
+  - **cajero**: facturas, reservas, abonos, clientes, consulta de artículos, chat y sugerencias; sin administración de usuarios ni configuración.
+
+### Artículos e inventario
+- Crear, editar, buscar y **eliminar** artículos (solo si no tienen facturas/reservas asociadas).
+- Activar/desactivar artículos.
+- Categorías: crear, editar y eliminar (los artículos quedan sin categoría).
+- **Código automático con sentido**: sigla de la categoría + consecutivo (ej. `SOM-0001`, `COL-0003`).
+- Filtros por nombre, código y categoría; opción **Sin categoría** y **Limpiar**.
+- Alertas de **stock bajo** (existencia ≤ 5) y agotado.
+- Historial de movimientos de inventario.
+
+### Clientes
+- Registro, consulta, edición y eliminación (administrador).
+- Búsqueda por nombre, apellido, celular o correo.
+
+### Facturación
+- Selección de cliente existente o registro de uno nuevo en el mismo formulario.
+- Carrito con cantidades controladas contra la existencia.
+- Ventas de **contado** o **fiadas** (con abono inicial y método de pago).
+- Cálculos en el backend; descuento de inventario transaccional.
+- Filtros: número, cliente, estado, rango de montos, rango de fechas, método de pago y categoría.
+- Anulación con devolución de inventario.
+- Registro de abonos y saldo pendiente.
+
+### Reservas
+- Cliente existente o nuevo, artículos, cantidades, abono inicial y saldo calculado.
+- Abonos posteriores y cancelación con devolución de inventario.
+- Estados: pendiente, abonada, pagada, cancelada.
+- Filtros por cliente, estado y categoría.
+
+### Comprobantes y notificaciones
+- **PDF**: en web abre la ventana de impresión; en móvil genera el archivo y lo comparte.
+- **WhatsApp personal**: abre `https://wa.me/...` con el mensaje preparado; el envío lo confirma el usuario.
+- **Correo**: el backend envía el comprobante vía SMTP (requiere configuración).
+
+### Administración
+- Usuarios: crear, editar, desactivar y asignar rol.
+- Configuración del establecimiento: nombre, identificación, teléfono, correo, dirección, ciudad, país y moneda.
+- Chat interno entre usuarios (con contador de no leídos y marcado de leídos).
+- Buzón de sugerencias con estados (pendiente, revisada, implementada, descartada) e historial.
+
+### Extras técnicos
+- Tema claro/oscuro persistido.
+- Diseño adaptable (menú lateral deslizable en celular).
+- Rate limiting (120 peticiones/min por IP; login 5/min).
+- Endpoints de salud: `/`, `/health`, `/api/salud`, `/v1/models`.
+- Compresión GZip y CORS configurable.
 
 ---
 
-## 5. Flujos principales
+## 4. Base de datos
 
-- **Login**: valida credenciales, devuelve JWT, restaura sesión.
-- **Factura**: selecciona/registrar cliente, agrega artículos, calcula total en backend, descuenta inventario, registra pago, permite anular y abonar.
-- **Reserva**: selecciona/registrar cliente, agrega artículos, registra abono inicial, calcula saldo, permite abonos y cancelación.
-- **Inventario**: se actualiza transaccionalmente en ventas, reservas, anulaciones y cancelaciones.
-- **Comprobantes**: WhatsApp con `wa.me`, PDF con expo-print, correo SMTP.
+### 4.1. Crear la estructura
+Ejecuta **`sql_completo.sql`** en el editor SQL de Neon (o cualquier PostgreSQL). Ese archivo contiene:
+
+1. Todas las tablas, relaciones y restricciones.
+2. Inserción inicial de `configuracion_establecimiento` (ajústala a tu empresa).
+3. Roles básicos (`administrador`, `cajero`).
+4. Tablas de chat y sugerencias.
+5. Una consulta final de verificación.
+
+> La aplicación **no** crea ni modifica tablas. Si falta una tabla o columna, la app mostrará un error de base de datos: significa que hay que corregir el esquema manualmente.
+
+### 4.2. Crear el primer usuario administrador
+1. Genera el hash de la contraseña:
+   ```bash
+   source .venv/bin/activate
+   python -m backend.generar_hash
+   ```
+2. Inserta el usuario en Neon:
+   ```sql
+   INSERT INTO usuarios (id_rol, nombre_usuario, nombre, apellido, correo, contrasena, activo)
+   SELECT id_rol, 'admin', 'Administrador', 'Principal', 'admin@miempresa.com',
+          'PEGA_AQUI_EL_HASH', TRUE
+   FROM roles WHERE nombre = 'administrador';
+   ```
+
+### 4.3. Configuración del establecimiento
+La app espera **una fila** en `configuracion_establecimiento`. Si no existe, `/api/configuracion` responde 404 y la interfaz usa el nombre por defecto:
+
+```sql
+INSERT INTO configuracion_establecimiento
+  (nombre_establecimiento, identificacion, telefono, correo, direccion, ciudad, pais, moneda)
+VALUES
+  ('Mi Empresa', 'NIT 123456789', '3001234567', 'correo@miempresa.com',
+   'Calle 1 # 2-3', 'Mi Ciudad', 'Colombia', 'COP');
+```
+
+Después se puede editar desde **Configuración** dentro de la app (administrador).
+
+### 4.4. Tablas
+`roles`, `usuarios`, `clientes`, `categorias`, `articulos`, `facturas`, `detalles_factura`, `reservas`, `detalles_reserva`, `pagos`, `movimientos_inventario`, `registros_notificaciones`, `configuracion_establecimiento`, `mensajes_chat`, `sugerencias`.
 
 ---
 
-## 6. Comandos de ejecución
+## 5. Requisitos previos
 
-- Backend: `uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload`
-- Web: `cd mobile && npx expo start --web`
-- Móvil: `cd mobile && npx expo start`
-- Hash de contraseña: `python -m backend.generar_hash`
-- Typecheck: `cd mobile && npx tsc --noEmit`
+| Herramienta | Versión / nota |
+|---|---|
+| Python | 3.11 o superior (probado con 3.14) |
+| PostgreSQL | NeonDB o cualquier PostgreSQL |
+| Node.js | 20 o superior (probado con 24) |
+| Expo | SDK 58 (`mobile/package.json`) |
+| Dispositivo | Celular con Expo Go o navegador moderno |
 
 ---
 
-## 7. Notas de seguridad
+## 6. Puesta en marcha paso a paso
 
-- Contraseñas hasheadas con Argon2.
-- JWT con expiración configurable.
-- Permisos validados en backend.
-- Credenciales de NeonDB en variables de entorno.
-- CORS configurado por orígenes.
-- Rate limiting global y en login.
+### 6.1. Backend
+```bash
+cd "aplicacion de facturacion"
+
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+
+# Variables de entorno
+cp backend/.env.example .env
+# Edita .env con DATABASE_URL, JWT_SECRET, orígenes permitidos y (opcional) SMTP
+
+uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
+```
+Comprueba `http://localhost:8000/api/salud` y la documentación interactiva en `http://localhost:8000/docs`.
+
+> El backend lee `.env` desde la carpeta donde se ejecuta (raíz del proyecto). También funciona con `backend/.env` si se inicia desde `backend/`; usa una sola ubicación para evitar confusiones.
+
+### 6.2. Aplicación móvil / web
+```bash
+cd mobile
+npm install
+# Crea mobile/.env con la URL del backend:
+# EXPO_PUBLIC_API_URL=http://192.168.1.50:8000
+npx expo start
+```
+- Web: pulsa `w` o abre `http://localhost:8081`.
+- Celular: escanea el QR con Expo Go (mismo Wi-Fi que el computador).
+
+> Si no defines `EXPO_PUBLIC_API_URL`, en web se usa el mismo host del navegador en el puerto 8000, y en móvil `http://192.168.20.10:8000` (cámbialo en `mobile/src/config.ts`).
+
+### 6.3. Iniciar sesión
+Usa el usuario administrador creado en la sección 4.2.
+
+---
+
+## 7. Variables de entorno
+
+Archivo `.env` en la raíz (o `backend/.env`):
+
+| Variable | Obligatoria | Descripción |
+|---|---|---|
+| `DATABASE_URL` | Sí | `postgresql+psycopg://usuario:clave@host/base?sslmode=require` |
+| `JWT_SECRET` | Sí | Secreto largo y aleatorio. **Cámbialo en producción.** |
+| `JWT_EXPIRACION_MINUTOS` | No | Duración del token (por defecto 480). |
+| `ENTORNO` | No | `desarrollo` o `produccion`. |
+| `PERMITIR_ORIGENES` | No | Orígenes CORS separados por coma (incluye la URL de la web desplegada). |
+| `CORREO_REMITENTE` | No | Correo que aparecerá como remitente. |
+| `SMTP_HOST` | No | Servidor SMTP (ej. `smtp.gmail.com`). |
+| `SMTP_PUERTO` | No | 587 normalmente. |
+| `SMTP_USUARIO` | No | Usuario SMTP. |
+| `SMTP_CONTRASENA` | No | Contraseña o contraseña de aplicación. |
+| `SMTP_USAR_TLS` | No | `true`/`false`. |
+
+Para la app: `EXPO_PUBLIC_API_URL` en `mobile/.env`.
+
+> **Nunca** subas `.env` a Git.
+
+---
+
+## 8. Usar la aplicación en otra empresa o sitio
+
+Guía para reutilizarla **sin contacto con el autor original**:
+
+### 8.1. Decisión clave: una base de datos por empresa
+El modelo no maneja varias empresas en la misma base (no hay `id_empresa` en las tablas). Para otra empresa o sede:
+- Crea **otra base de datos** (o al menos otro esquema) y ejecuta `sql_completo.sql` allí.
+- Usa una `DATABASE_URL` distinta por instalación.
+- Si quieres una sola base para varias sedes, sería una modificación de estructura (requiere columnas nuevas y no está soportado de fábrica).
+
+### 8.2. Personalización recomendada (checklist)
+| Qué | Dónde |
+|---|---|
+| Nombre y datos del establecimiento | Fila de `configuracion_establecimiento` o pantalla **Configuración**. |
+| Nombre visible de la app | `mobile/app.json` → `expo.name`. |
+| Identificador del APK | `mobile/app.json` → `expo.android.package` (ej. `com.miempresa.facturacion`). |
+| Iconos y favicon | `mobile/assets/`. |
+| Colores y tema | `mobile/src/theme.tsx` (`lightColors`, `darkColors`). |
+| Copyright visible | `mobile/src/screens/LoginScreen.tsx` y `InicioScreen.tsx`. |
+| Cuenta de Expo/EAS | `mobile/app.json` → `expo.owner` y `extra.eas.projectId` (deben ser tuyos). |
+| URL del backend | `mobile/.env` → `EXPO_PUBLIC_API_URL`. |
+| SMTP propio | `.env` del backend. |
+| Usuarios de la empresa | Pantalla **Usuarios** (o SQL). |
+| Datos de prueba | Elimínalos de la base antes de operar en producción. |
+
+### 8.3. Datos de prueba
+Si la base contiene artículos, clientes o facturas de prueba, bórralos con SQL respetando el orden de dependencias (detalles → pagos → facturas/reservas → movimientos → artículos → clientes → categorías) o crea una base nueva limpia ejecutando `sql_completo.sql`.
+
+### 8.4. Moneda y formatos
+La interfaz usa formato colombiano (`es-CO`, pesos COP) en varios lugares. Si la empresa usa otra moneda o país, busca `es-CO` y `COP` en `mobile/src` y en `backend` y ajusta los formatos. La fila de configuración también tiene el campo `moneda`.
+
+---
+
+## 9. Uso diario
+
+### Administrador
+1. **Artículos**: crea categorías y artículos con precios y existencia.
+2. **Usuarios**: crea cajeros.
+3. **Configuración**: datos del establecimiento.
+4. **Facturación / Reservas**: supervisa, anula o cancela si hace falta.
+5. **Sugerencias / Chat**: comunicación interna.
+
+### Cajero
+1. **Nueva factura**: elige o registra cliente, agrega artículos, elige contado/fiado y confirma.
+2. **Reservas**: crea la reserva y registra el abono inicial.
+3. **Facturas**: consulta, filtra, registra abonos, envía comprobantes.
+4. **Clientes**: registra y consulta.
+
+---
+
+## 10. Despliegue
+
+### 10.1. Backend (Render, Railway, etc.)
+- Comando: `uvicorn backend.main:app --host 0.0.0.0 --port $PORT`
+- Variables de entorno: las mismas de la sección 7.
+- Añade la URL pública de la web a `PERMITIR_ORIGENES`.
+- Verifica `/api/salud`.
+
+### 10.2. Web
+```bash
+cd mobile
+npx expo export --platform web
+```
+Sube `dist/` a Vercel, Netlify o cualquier hosting estático y define `EXPO_PUBLIC_API_URL` con la URL pública del backend **antes** de exportar.
+
+### 10.3. APK (Android)
+```bash
+cd mobile
+npx eas-cli@latest login
+npx eas-cli@latest build --platform android
+```
+Requiere una cuenta Expo propia y ajustar `owner`/`projectId` en `app.json`. Para desarrollo local también puedes usar `npx expo run:android` (necesita Android Studio).
+
+---
+
+## 11. Respaldos y recuperación
+
+- **NeonDB**: usa los respaldos/PITR del proveedor o exporta con `pg_dump`:
+  ```bash
+  pg_dump "$DATABASE_URL" > respaldo.sql
+  ```
+- Los datos viven solo en PostgreSQL; reinstalar la app no borra nada.
+- Para restaurar: `psql "$DATABASE_URL" < respaldo.sql`.
+- Los movimientos de inventario y los pagos conservan el historial de las operaciones.
+
+---
+
+## 12. Problemas frecuentes
+
+| Síntoma | Causa / solución |
+|---|---|
+| `Falta DATABASE_URL` | No existe `.env` o está mal ubicado. |
+| 401 al iniciar sesión | Usuario inexistente o hash incorrecto: regenera con `python -m backend.generar_hash`. |
+| 404 en `/api/configuracion` | Falta la fila de configuración (sección 4.3). |
+| Error de CORS en la web | Agrega el origen exacto a `PERMITIR_ORIGENES`. |
+| El celular no conecta | Misma red Wi-Fi, `EXPO_PUBLIC_API_URL` con la IP LAN y firewall abierto en el puerto 8000. |
+| Metro falla por versiones de Expo | `rm -rf node_modules package-lock.json && npm install` y `npx expo install --fix`. |
+| No se envían correos | SMTP mal configurado (Gmail exige contraseña de aplicación). |
+| WhatsApp no abre | Solo funciona en un dispositivo real con WhatsApp instalado. |
+| El PDF no sale en web | En web abre la ventana de impresión del navegador (permite guardar como PDF). |
+| La app no muestra datos sin internet | El modo offline solo cachea artículos y clientes ya consultados. |
+
+---
+
+## 13. Seguridad
+
+- Contraseñas con **Argon2**; nunca en texto plano.
+- **JWT** firmado con `JWT_SECRET` (cámbialo y mantenlo privado).
+- Permisos verificados en el backend, no solo en la interfaz.
+- Credenciales de la base de datos y SMTP solo en variables de entorno.
+- CORS restringido a orígenes conocidos.
+- Rate limiting por IP y límite adicional en el login.
+- En producción usa HTTPS para el backend y no compartas el archivo `.env`.
+
+---
+
+## 14. Limitaciones conocidas
+
+- Es un **comprobante comercial interno**: no genera factura electrónica validada por la DIAN. Integrarla requeriría un módulo externo.
+- Una sola empresa/establecimiento por base de datos.
+- El envío por WhatsApp es manual (el usuario pulsa enviar en WhatsApp).
+- El modo offline es de solo lectura sobre lo cacheado; no hay cola de sincronización.
+- La exportación es CSV (Excel se puede obtener abriendo el CSV).
+
+---
+
+## 15. Comandos de referencia
+
+```bash
+# Backend
+source .venv/bin/activate
+uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
+
+# App
+cd mobile
+npx expo start           # web + móvil
+npx expo start --web     # solo web
+
+# Calidad
+cd mobile && npx tsc --noEmit
+cd mobile && npx expo lint
+
+# Utilidades
+python -m backend.generar_hash
+npx expo install --fix
+npx expo export --platform web
+```

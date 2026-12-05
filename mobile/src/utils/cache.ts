@@ -6,9 +6,9 @@ export async function guardarCache(clave: string, datos: unknown): Promise<void>
       localStorage.setItem(`cache_${clave}`, JSON.stringify(datos));
       return;
     }
-    const FileSystem = await import('expo-file-system');
-    const base = FileSystem.Paths.cache.uri;
-    await FileSystem.writeAsStringAsync(`${base}/${clave}.json`, JSON.stringify(datos), { encoding: FileSystem.EncodingType.UTF8 });
+    const { File, Paths } = await import('expo-file-system');
+    const archivo = new File(Paths.cache, `${clave}.json`);
+    await archivo.write(JSON.stringify(datos));
   } catch {
     // Ignorar errores de caché para no bloquear la app.
   }
@@ -20,10 +20,10 @@ export async function leerCache<T>(clave: string): Promise<T | null> {
       const texto = localStorage.getItem(`cache_${clave}`);
       return texto ? (JSON.parse(texto) as T) : null;
     }
-    const FileSystem = await import('expo-file-system');
-    const base = FileSystem.Paths.cache.uri;
-    const texto = await FileSystem.readAsStringAsync(`${base}/${clave}.json`, { encoding: FileSystem.EncodingType.UTF8 });
-    return JSON.parse(texto) as T;
+    const { File, Paths } = await import('expo-file-system');
+    const archivo = new File(Paths.cache, `${clave}.json`);
+    if (!archivo.exists) return null;
+    return JSON.parse(await archivo.text()) as T;
   } catch {
     return null;
   }

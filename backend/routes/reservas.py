@@ -5,12 +5,12 @@ from decimal import Decimal
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import or_, select
+from sqlalchemy import exists, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..database import obtener_sesion
-from ..models import Articulo, Cliente, DetalleReserva, MovimientoInventario, Pago, Reserva, Usuario
+from ..models import Articulo, Categoria, Cliente, DetalleReserva, MovimientoInventario, Pago, Reserva, Usuario
 from ..schemas import AbonoCrear, ReservaCrear, ReservaDetalleRespuesta
 from ..security import exigir_roles
 from ..services.correo import correo_configurado, enviar_correo
@@ -52,6 +52,8 @@ def _detalle_reserva(
 def listar_reservas(
     estado: str | None = Query(default=None, max_length=30),
     cliente: str | None = Query(default=None, max_length=150),
+    categoria: str | None = Query(default=None, max_length=100),
+    sin_categoria: bool = False,
     limite: int = Query(default=50, ge=1, le=200),
     desplazamiento: int = Query(default=0, ge=0),
     sesion: Session = Depends(obtener_sesion),
@@ -63,6 +65,23 @@ def listar_reservas(
     if cliente:
         patron = f"%{cliente}%"
         consulta = consulta.join(Cliente, Reserva.id_cliente == Cliente.id_cliente).where(or_(Cliente.nombre.ilike(patron), Cliente.apellido.ilike(patron), Cliente.correo.ilike(patron), Cliente.celular.ilike(patron)))
+    if sin_categoria:
+        consulta = consulta.where(
+            exists(
+                select(DetalleReserva.id_detalle_reserva)
+                .join(Articulo, DetalleReserva.id_articulo == Articulo.id_articulo)
+                .where(DetalleReserva.id_reserva == Reserva.id_reserva, Articulo.id_categoria.is_(None))
+            )
+        )
+    elif categoria:
+        consulta = consulta.where(
+            exists(
+                select(DetalleReserva.id_detalle_reserva)
+                .join(Articulo, DetalleReserva.id_articulo == Articulo.id_articulo)
+                .join(Categoria, Articulo.id_categoria == Categoria.id_categoria)
+                .where(DetalleReserva.id_reserva == Reserva.id_reserva, Categoria.nombre.ilike(f"%{categoria}%"))
+            )
+        )
     consulta = consulta.limit(limite).offset(desplazamiento)
     reservas = list(sesion.scalars(consulta).unique().all())
     if not reservas:

@@ -6,7 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..database import obtener_sesion
-from ..models import Articulo, Categoria, MovimientoInventario, Usuario
+from ..models import Articulo, Categoria, DetalleFactura, DetalleReserva, MovimientoInventario, Usuario
 from ..schemas import (
     ArticuloActualizar,
     ArticuloCrear,
@@ -18,6 +18,35 @@ from ..schemas import (
 from ..security import exigir_roles
 
 router = APIRouter(tags=["Inventario"])
+
+
+def _prefijo_categoria(sesion: Session, id_categoria: int | None) -> str:
+    """Sigla de 3 letras del nombre de la categoría (GEN si no tiene)."""
+    if not id_categoria:
+        return "GEN"
+    categoria = sesion.get(Categoria, id_categoria)
+    if not categoria:
+        return "GEN"
+    palabras = [p for p in categoria.nombre.split() if p.isalpha()]
+    return (palabras[0][:3] if palabras else "GEN").upper()
+
+
+def _siguiente_codigo(sesion: Session, id_categoria: int | None) -> str:
+    prefijo = _prefijo_categoria(sesion, id_categoria)
+    ultimo = sesion.scalar(
+        select(Articulo.codigo)
+        .where(Articulo.codigo.like(f"{prefijo}-%"))
+        .order_by(Articulo.id_articulo.desc())
+        .limit(1)
+    )
+    if ultimo:
+        try:
+            numero = int(str(ultimo).rsplit("-", 1)[1]) + 1
+        except (ValueError, IndexError):
+            numero = 1
+    else:
+        numero = 1
+    return f"{prefijo}-{numero:04d}"
 
 
 @router.get("/api/categorias", response_model=list[CategoriaRespuesta])
@@ -67,17 +96,20 @@ def actualizar_categoria(
 
 
 @router.delete("/api/categorias/{id_categoria}", status_code=status.HTTP_204_NO_CONTENT)
-def desactivar_categoria(
+def eliminar_categoria(
     id_categoria: int,
     sesion: Session = Depends(obtener_sesion),
     usuario: Usuario = Depends(exigir_roles("administrador")),
 ) -> None:
-    """Desactiva una categoría sin romper artículos históricos."""
+    """Elimina la categoría; sus artículos quedan sin categoría y conservan su historial."""
 
     categoria = sesion.get(Categoria, id_categoria)
     if categoria is None:
         raise HTTPException(status_code=404, detail="Categoría no encontrada.")
-    categoria.activa = False
+    sesion.query(Articulo).filter(Articulo.id_categoria == id_categoria).update(
+        {Articulo.id_categoria: None}, synchronize_session=False
+    )
+    sesion.delete(categoria)
     sesion.commit()
 
 
@@ -85,6 +117,7 @@ def desactivar_categoria(
 def listar_articulos(
     buscar: str | None = Query(default=None, max_length=150),
     id_categoria: int | None = None,
+    sin_categoria: bool = False,
     solo_activos: bool = True,
     limite: int = Query(default=50, ge=1, le=200),
     desplazamiento: int = Query(default=0, ge=0),
@@ -94,7 +127,9 @@ def listar_articulos(
     consulta = select(Articulo).order_by(Articulo.nombre)
     if solo_activos:
         consulta = consulta.where(Articulo.activo.is_(True))
-    if id_categoria is not None:
+    if sin_categoria:
+        consulta = consulta.where(Articulo.id_categoria.is_(None))
+    elif id_categoria is not None:
         consulta = consulta.where(Articulo.id_categoria == id_categoria)
     if buscar:
         patron = f"%{buscar}%"
@@ -109,7 +144,10 @@ def crear_articulo(
     sesion: Session = Depends(obtener_sesion),
     usuario: Usuario = Depends(exigir_roles("administrador")),
 ) -> Articulo:
-    articulo = Articulo(**datos.model_dump())
+    datos_articulo = datos.model_dump()
+    if not datos_articulo.get("codigo"):
+        datos_articulo["codigo"] = _siguiente_codigo(sesion, datos_articulo.get("id_categoria"))
+    articulo = Articulo(**datos_articulo)
     sesion.add(articulo)
     try:
         sesion.commit()
@@ -156,17 +194,21 @@ def actualizar_articulo(
 
 
 @router.delete("/api/articulos/{id_articulo}", status_code=status.HTTP_204_NO_CONTENT)
-def desactivar_articulo(
+def eliminar_articulo(
     id_articulo: int,
     sesion: Session = Depends(obtener_sesion),
     usuario: Usuario = Depends(exigir_roles("administrador")),
 ) -> None:
-    """Desactiva un artículo para conservar su historial de operaciones."""
+    """Elimina el artículo y sus movimientos de inventario; conserva comprobantes históricos."""
 
     articulo = sesion.get(Articulo, id_articulo)
     if articulo is None:
         raise HTTPException(status_code=404, detail="Artículo no encontrado.")
-    articulo.activo = False
+    if sesion.scalar(select(DetalleFactura.id_detalle).where(DetalleFactura.id_articulo == id_articulo).limit(1)) or \
+       sesion.scalar(select(DetalleReserva.id_detalle_reserva).where(DetalleReserva.id_articulo == id_articulo).limit(1)):
+        raise HTTPException(status_code=409, detail="El artículo tiene facturas o reservas asociadas; no se puede eliminar sin afectar el historial.")
+    sesion.query(MovimientoInventario).filter(MovimientoInventario.id_articulo == id_articulo).delete(synchronize_session=False)
+    sesion.delete(articulo)
     sesion.commit()
 
 

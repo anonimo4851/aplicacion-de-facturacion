@@ -1,6 +1,6 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { radius, spacing, useTheme } from '../theme';
+import { useTheme } from '../theme';
 
 type Item = { key: string; label: string; icon: keyof typeof Ionicons.glyphMap; roles: string[] };
 
@@ -47,7 +47,7 @@ export function Sidebar({ rol, actual, collapsed, onToggle, onSelect }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: { width: 220, borderRightWidth: 1, paddingVertical: 16 },
+  container: { width: 220, height: '100%', borderRightWidth: 1, paddingVertical: 16 },
   logo: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, marginBottom: 16 },
   logoText: { fontSize: 18, fontWeight: '800' },
   toggle: { marginLeft: 'auto', padding: 4 },

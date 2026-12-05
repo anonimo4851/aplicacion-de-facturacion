@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { API_BASE_URL } from '../config';
 import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
-import { FadeInView } from '../components/FadeInView';
 import { EmptyState } from '../components/EmptyState';
+import { CategoriaPicker } from '../components/CategoriaPicker';
+import { FadeInView } from '../components/FadeInView';
 import { Input } from '../components/Input';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { leerSesion } from '../storage';
@@ -51,8 +52,9 @@ export function ArticulosScreen({ rol }: Props) {
   const [nombreCategoria, setNombreCategoria] = useState('');
   const [descripcionCategoria, setDescripcionCategoria] = useState('');
   const [categoriaEditando, setCategoriaEditando] = useState<Categoria | null>(null);
+  const [filtroCategoria, setFiltroCategoria] = useState('');
 
-  async function cargarArticulos(texto = buscar) {
+  async function cargarArticulos(texto = buscar, filtro = filtroCategoria) {
     setCargando(true);
     setMensaje('');
     const enLinea = await estaEnLinea();
@@ -72,6 +74,8 @@ export function ArticulosScreen({ rol }: Props) {
       const params = new URLSearchParams();
       if (texto.trim()) params.set('buscar', texto.trim());
       if (rol === 'administrador') params.set('solo_activos', 'false');
+      if (filtro === 'sin') params.set('sin_categoria', 'true');
+      else if (filtro) params.set('id_categoria', filtro);
       const parametro = params.toString() ? `?${params.toString()}` : '';
       const respuesta = await fetch(`${API_BASE_URL}/api/articulos${parametro}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -152,9 +156,14 @@ export function ArticulosScreen({ rol }: Props) {
   }
 
   function eliminarCategoria(categoria: Categoria) {
-    Alert.alert('Desactivar categoría', `¿Deseas desactivar “${categoria.nombre}”? Los artículos existentes conservarán su historial.`, [
+    const mensaje = `¿Deseas eliminar la categoría “${categoria.nombre}”? Los artículos quedarán sin categoría y conservarán su historial.`;
+    if (Platform.OS === 'web') {
+      if (window.confirm(mensaje)) void confirmarEliminacionCategoria(categoria);
+      return;
+    }
+    Alert.alert('Eliminar categoría', mensaje, [
       { text: 'Cancelar', style: 'cancel' },
-      { text: 'Desactivar', style: 'destructive', onPress: () => void confirmarEliminacionCategoria(categoria) },
+      { text: 'Eliminar', style: 'destructive', onPress: () => void confirmarEliminacionCategoria(categoria) },
     ]);
   }
 
@@ -163,14 +172,45 @@ export function ArticulosScreen({ rol }: Props) {
       const token = await leerSesion('token_sesion');
       const respuesta = await fetch(`${API_BASE_URL}/api/categorias/${categoria.id_categoria}`, { method: 'DELETE', headers: token ? { Authorization: `Bearer ${token}` } : {} });
       if (!respuesta.ok) {
-        const datos = await respuesta.json();
-        throw new Error(datos.detail ?? 'No fue posible desactivar la categoría.');
+        let detalle = 'No fue posible eliminar la categoría.';
+        try { const datos = await respuesta.json(); detalle = datos.detail ?? detalle; } catch { /* sin cuerpo */ }
+        throw new Error(detalle);
       }
       setCategorias((actuales) => actuales.filter((actual) => actual.id_categoria !== categoria.id_categoria));
       if (idCategoria === String(categoria.id_categoria)) setIdCategoria('');
-      Alert.alert('Categoría desactivada', 'La categoría se desactivó correctamente.');
+      if (Platform.OS === 'web') window.alert('Categoría eliminada correctamente.');
+      else Alert.alert('Categoría eliminada', 'La categoría se eliminó correctamente.');
     } catch (error) {
-      setMensaje(error instanceof Error ? error.message : 'No fue posible desactivar la categoría.');
+      setMensaje(error instanceof Error ? error.message : 'No fue posible eliminar la categoría.');
+    }
+  }
+
+  function eliminarArticulo(articulo: Articulo) {
+    const mensaje = `¿Deseas eliminar el artículo “${articulo.nombre}”? Esta acción no se puede deshacer.`;
+    if (Platform.OS === 'web') {
+      if (window.confirm(mensaje)) void confirmarEliminacionArticulo(articulo);
+      return;
+    }
+    Alert.alert('Eliminar artículo', mensaje, [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Eliminar', style: 'destructive', onPress: () => void confirmarEliminacionArticulo(articulo) },
+    ]);
+  }
+
+  async function confirmarEliminacionArticulo(articulo: Articulo) {
+    try {
+      const token = await leerSesion('token_sesion');
+      const respuesta = await fetch(`${API_BASE_URL}/api/articulos/${articulo.id_articulo}`, { method: 'DELETE', headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      if (!respuesta.ok) {
+        let detalle = 'No fue posible eliminar el artículo.';
+        try { const datos = await respuesta.json(); detalle = datos.detail ?? detalle; } catch { /* sin cuerpo */ }
+        throw new Error(detalle);
+      }
+      await cargarArticulos();
+      if (Platform.OS === 'web') window.alert('Artículo eliminado correctamente.');
+      else Alert.alert('Artículo eliminado', 'El artículo se eliminó correctamente.');
+    } catch (error) {
+      setMensaje(error instanceof Error ? error.message : 'No fue posible eliminar el artículo.');
     }
   }
 
@@ -200,7 +240,7 @@ export function ArticulosScreen({ rol }: Props) {
       const respuesta = await fetch(`${API_BASE_URL}/api/articulos${editando ? `/${editando.id_articulo}` : ''}`, {
         method: editando ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-        body: JSON.stringify({ nombre: nombre.trim(), codigo: codigo.trim() || null, descripcion: descripcion.trim() || null, id_categoria: idCategoria.trim() ? Number(idCategoria) : null, precio_compra: Number(precioCompra.replace(/\./g, '').replace(',', '.')), precio_venta: Number(precioVenta.replace(/\./g, '').replace(',', '.')), existencia: Number(existencia), activo }),
+        body: JSON.stringify({ nombre: nombre.trim(), descripcion: descripcion.trim() || null, id_categoria: idCategoria.trim() ? Number(idCategoria) : null, precio_compra: Number(precioCompra.replace(/\./g, '').replace(',', '.')), precio_venta: Number(precioVenta.replace(/\./g, '').replace(',', '.')), existencia: Number(existencia), activo }),
       });
       const datos = await respuesta.json();
       if (!respuesta.ok) throw new Error(datos.detail ?? 'No fue posible guardar el artículo.');
@@ -215,7 +255,7 @@ export function ArticulosScreen({ rol }: Props) {
   }
 
   return (
-    <FlatList
+    <FlatList showsVerticalScrollIndicator
       ref={scrollRef}
       data={articulos}
       keyExtractor={(item) => String(item.id_articulo)}
@@ -231,7 +271,10 @@ export function ArticulosScreen({ rol }: Props) {
             <Text style={styles.existencia}>Existencia: {item.existencia}</Text>
           </View>
           {rol === 'administrador' && (
-            <Button title="Editar artículo" variant="ghost" size="sm" onPress={() => abrirFormulario(item)} style={styles.editarBtn} />
+            <View style={styles.filaAccionesArticulo}>
+              <Button title="Editar" variant="ghost" size="sm" onPress={() => abrirFormulario(item)} />
+              <Button title="Eliminar" variant="ghost" size="sm" onPress={() => eliminarArticulo(item)} />
+            </View>
           )}
         </Card>
       )}
@@ -249,30 +292,19 @@ export function ArticulosScreen({ rol }: Props) {
         <Card style={styles.formulario}>
           <Text style={styles.formularioTitulo}>{editando ? 'Editar artículo' : 'Registrar artículo'}</Text>
           <Input label="Nombre del artículo *" value={nombre} onChangeText={setNombre} placeholder="Ej.: Camisa blanca" />
-          <Input label="Código" value={codigo} onChangeText={setCodigo} placeholder="Ej.: CAM-001" helper="Código interno o referencia única. Es opcional." />
+          {editando && <Input label="Código" value={codigo} onChangeText={setCodigo} placeholder="Ej.: SOM-0001" helper="Se generó automáticamente al crear el artículo." />}
+          {!editando && <Text style={styles.ayuda}>El código se genera automáticamente: sigla de la categoría + número consecutivo (ej.: SOM-0001).</Text>}
           <Input label="Descripción" value={descripcion} onChangeText={setDescripcion} placeholder="Describe el artículo" multiline numberOfLines={3} />
           <Text style={styles.etiqueta}>Categoría</Text>
-          <Pressable onPress={() => setCategoriaAbierta((abierta) => !abierta)} style={styles.selector}>
-            <Text style={styles.selectorTexto}>{categorias.find((categoria) => String(categoria.id_categoria) === idCategoria)?.nombre ?? 'Sin categoría'}</Text>
-            <Ionicons name={categoriaAbierta ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
-          </Pressable>
-          {categoriaAbierta && (
-            <View style={styles.listaCategorias}>
-              <Pressable onPress={() => { setIdCategoria(''); setCategoriaAbierta(false); }} style={styles.opcionCategoria}>
-                <Text style={styles.opcionTexto}>Sin categoría</Text>
-              </Pressable>
-              {categorias.filter((categoria) => categoria.activa).map((categoria) => (
-                <View key={categoria.id_categoria} style={styles.filaCategoria}>
-                  <Pressable onPress={() => { setIdCategoria(String(categoria.id_categoria)); setCategoriaAbierta(false); }} style={styles.opcionCategoria}>
-                    <Text style={styles.opcionTexto}>{categoria.nombre}</Text>
-                  </Pressable>
-                  <Pressable onPress={() => abrirCategoria(categoria)}><Text style={styles.accionCategoria}>Editar</Text></Pressable>
-                  <Pressable onPress={() => eliminarCategoria(categoria)}><Text style={styles.accionEliminar}>Eliminar</Text></Pressable>
-                </View>
-              ))}
-              {!categorias.length && <Text style={styles.ayuda}>Todavía no hay categorías creadas.</Text>}
-            </View>
-          )}
+          <CategoriaPicker
+            categorias={categorias.filter((c) => c.activa)}
+            seleccionada={categorias.find((c) => String(c.id_categoria) === idCategoria)?.nombre ?? ''}
+            placeholder="Sin categoría"
+            onSeleccionar={(c) => setIdCategoria(String(c.id_categoria))}
+            onSinCategoria={() => setIdCategoria('')}
+            onEditar={(c) => { const completa = categorias.find((x) => x.id_categoria === c.id_categoria); if (completa) abrirCategoria(completa); }}
+            onEliminar={(c) => { const completa = categorias.find((x) => x.id_categoria === c.id_categoria); if (completa) eliminarCategoria(completa); }}
+          />
           <Button title={categoriaVisible ? 'Cancelar categoría' : '+ Crear categoría'} variant="ghost" size="sm" onPress={() => (categoriaVisible ? setCategoriaVisible(false) : abrirCategoria())} />
           {categoriaVisible && (
             <View style={styles.formularioCategoria}>
@@ -292,7 +324,7 @@ export function ArticulosScreen({ rol }: Props) {
           </View>
           <Input label="Existencia disponible" value={existencia} onChangeText={(t) => setExistencia(soloNumeros(t))} keyboardType="number-pad" placeholder="Ej.: 10" helper="Cantidad de unidades disponibles para vender o reservar." />
           <View style={styles.estadoFormulario}>
-            <View>
+            <View style={styles.estadoTexto}>
               <Text style={styles.etiqueta}>Artículo activo</Text>
               <Text style={styles.ayuda}>Los artículos inactivos no aparecen para nuevas operaciones.</Text>
             </View>
@@ -309,6 +341,13 @@ export function ArticulosScreen({ rol }: Props) {
           <Button title="Buscar" fullWidth style={styles.botonBuscar} onPress={() => void cargarArticulos()} />
         </View>
       </View>
+      <CategoriaPicker
+        categorias={categorias.filter((c) => c.activa)}
+        seleccionada={filtroCategoria === 'sin' ? 'Sin categoría' : categorias.find((c) => String(c.id_categoria) === filtroCategoria)?.nombre ?? ''}
+        onSeleccionar={(c) => { setFiltroCategoria(String(c.id_categoria)); void cargarArticulos(buscar, String(c.id_categoria)); }}
+        onSinCategoria={() => { setFiltroCategoria('sin'); void cargarArticulos(buscar, 'sin'); }}
+        onLimpiar={() => { setFiltroCategoria(''); void cargarArticulos(buscar, ''); }}
+      />
       <View style={styles.exportar}>
         <Button title="Exportar CSV" variant="outline" onPress={() => void exportarCSV('articulos.csv', articulos.map((a) => ({ nombre: a.nombre, codigo: a.codigo ?? '', precio_venta: a.precio_venta, existencia: a.existencia, activo: a.activo ? 'Activo' : 'Inactivo' })))} />
       </View>
@@ -338,21 +377,30 @@ function createStyles(colors: any, t: any) {
   selector: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.sm },
   selectorTexto: { color: colors.text, fontSize: 15 },
   listaCategorias: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.md, marginBottom: spacing.sm, padding: spacing.xs },
-  opcionCategoria: { padding: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.border },
+  opcionCategoria: { padding: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.border, flex: 1 },
   opcionTexto: { color: colors.text, fontSize: 14 },
-  filaCategoria: { flexDirection: 'row', alignItems: 'center' },
-  accionCategoria: { color: colors.primary, fontSize: 12, fontWeight: '700', marginHorizontal: spacing.xs },
-  accionEliminar: { color: colors.danger, fontSize: 12, fontWeight: '700', marginHorizontal: spacing.xs },
+  filaCategoria: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
+  accionCategoriaBtn: { paddingHorizontal: spacing.sm, paddingVertical: spacing.sm },
+  accionEliminarBtn: { paddingHorizontal: spacing.sm, paddingVertical: spacing.sm },
+  accionCategoria: { color: colors.primary, fontSize: 12, fontWeight: '700' },
+  accionEliminar: { color: colors.danger, fontSize: 12, fontWeight: '700' },
   formularioCategoria: { backgroundColor: colors.surfaceAlt, borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.sm },
   campoMitad: { flex: 1 },
   filaFormulario: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.sm },
   cancelarBtn: { marginTop: spacing.xs },
-  estadoFormulario: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.md },
+  estadoFormulario: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, marginBottom: spacing.md },
+  estadoTexto: { flex: 1 },
   busqueda: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md, alignItems: 'center' },
   entradaBusqueda: { height: 44, paddingVertical: 0, textAlignVertical: 'center' },
   campoBusqueda: { flex: 1, marginBottom: 0, height: 44 },
   botonBuscarWrapper: { flex: 1, height: 44 },
   botonBuscar: { height: 44, paddingVertical: 0 },
+  filtroCategoria: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginBottom: spacing.md },
+  filtroChip: { paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.full, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  filtroChipActivo: { backgroundColor: colors.primary, borderColor: colors.primary },
+  filtroChipTexto: { color: colors.textSecondary, fontSize: 12, fontWeight: '600' },
+  filtroChipTextoActivo: { color: colors.white },
+  filaAccionesArticulo: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   exportar: { marginTop: spacing.lg, marginBottom: spacing.md },
   mensaje: { color: colors.danger, fontSize: 13, marginBottom: spacing.md },
   cargando: { marginTop: spacing.xxl },

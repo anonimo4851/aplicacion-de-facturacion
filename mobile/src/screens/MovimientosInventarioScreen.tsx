@@ -3,12 +3,13 @@ import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-nativ
 import { Ionicons } from '@expo/vector-icons';
 
 import { API_BASE_URL } from '../config';
+import { Badge } from '../components/Badge';
 import { Card } from '../components/Card';
 import { EmptyState } from '../components/EmptyState';
 import { FadeInView } from '../components/FadeInView';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { leerSesion } from '../storage';
-import { radius, spacing, typography, useTheme } from '../theme';
+import { typography, useTheme } from '../theme';
 
 type Movimiento = {
   id_movimiento: number;
@@ -61,8 +62,8 @@ export function MovimientosInventarioScreen() {
   );
 
   return (
-    <FadeInView style={{ flex: 1 }}>
-      <FlatList
+    <FadeInView style={{ flex: 1, backgroundColor: colors.background }}>
+      <FlatList showsVerticalScrollIndicator style={{ flex: 1 }}
       data={movimientos}
       keyExtractor={(item) => String(item.id_movimiento)}
       renderItem={({ item }) => (
@@ -91,17 +92,6 @@ export function MovimientosInventarioScreen() {
       }
     />
     </FadeInView>
-  );
-}
-
-function Badge({ label, tone }: { label: string; tone: 'success' | 'danger' | 'neutral' }) {
-  const { colors } = useTheme();
-  const bg = tone === 'success' ? colors.successLight : tone === 'danger' ? colors.dangerLight : colors.surfaceAlt;
-  const color = tone === 'success' ? colors.success : tone === 'danger' ? colors.danger : colors.textSecondary;
-  return (
-    <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, backgroundColor: bg }}>
-      <Text style={{ fontSize: 12, fontWeight: '700', textTransform: 'capitalize', color }}>{label}</Text>
-    </View>
   );
 }
 

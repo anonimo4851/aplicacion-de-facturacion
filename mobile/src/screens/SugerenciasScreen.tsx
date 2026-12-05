@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { API_BASE_URL } from '../config';
+import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { EmptyState } from '../components/EmptyState';
@@ -9,7 +10,7 @@ import { FadeInView } from '../components/FadeInView';
 import { Input } from '../components/Input';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { leerSesion } from '../storage';
-import { radius, spacing, typography, useTheme } from '../theme';
+import { spacing, typography, useTheme } from '../theme';
 
 type Sugerencia = { id_sugerencia: number; id_usuario: number; nombre_usuario: string; titulo: string; descripcion: string; estado: string; fecha_creacion: string };
 
@@ -77,11 +78,23 @@ export function SugerenciasScreen({ rol }: { rol: string }) {
         method: 'PATCH',
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
-      if (!respuesta.ok) throw new Error('No fue posible actualizar el estado.');
+      if (!respuesta.ok) {
+        const datos = await respuesta.json().catch(() => null);
+        throw new Error(datos?.detail ?? 'No fue posible actualizar el estado.');
+      }
       await cargar();
+      if (estado === 'descartada') Alert.alert('Sugerencia descartada', 'Puedes consultarla en el historial.');
+      else if (estado === 'implementada') Alert.alert('Sugerencia implementada', 'Se guardó en el historial como implementada.');
     } catch (error) {
       setMensaje(error instanceof Error ? error.message : 'No fue posible actualizar el estado.');
     }
+  }
+
+  function descartar(item: Sugerencia) {
+    Alert.alert('Descartar sugerencia', `¿Deseas descartar “${item.titulo}”? Pasará al historial.`, [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Descartar', style: 'destructive', onPress: () => void cambiarEstado(item.id_sugerencia, 'descartada') },
+    ]);
   }
 
   const sugerenciasMostradas = seccion === 'historial'
@@ -91,8 +104,8 @@ export function SugerenciasScreen({ rol }: { rol: string }) {
   if (cargando) return <View style={styles.centrado}><ActivityIndicator color={colors.primary} size="large" /></View>;
 
   return (
-    <FadeInView style={{ flex: 1 }}>
-      <FlatList
+    <FadeInView style={{ flex: 1, backgroundColor: colors.background }}>
+      <FlatList showsVerticalScrollIndicator style={{ flex: 1 }}
         data={sugerenciasMostradas}
       keyExtractor={(item) => String(item.id_sugerencia)}
       renderItem={({ item }) => (
@@ -103,14 +116,14 @@ export function SugerenciasScreen({ rol }: { rol: string }) {
           </View>
           <Text style={styles.detalle}>{item.descripcion}</Text>
           <Text style={styles.meta}>{item.nombre_usuario} · {new Date(item.fecha_creacion).toLocaleString('es-CO')}</Text>
-          {item.estado === 'pendiente' && (
+          {(item.estado === 'pendiente' || item.estado === 'revisada') && (
             <View style={styles.acciones}>
-              <Button title="Descartar" size="sm" variant="outline" onPress={() => void cambiarEstado(item.id_sugerencia, 'descartada')} />
+              <Button title="Descartar" size="sm" variant="outline" onPress={() => descartar(item)} />
             </View>
           )}
-          {rol === 'administrador' && (
+          {rol === 'administrador' && item.estado !== 'implementada' && item.estado !== 'descartada' && (
             <View style={styles.acciones}>
-              <Button title="Revisada" size="sm" variant="outline" onPress={() => void cambiarEstado(item.id_sugerencia, 'revisada')} />
+              {item.estado === 'pendiente' && <Button title="Revisada" size="sm" variant="outline" onPress={() => void cambiarEstado(item.id_sugerencia, 'revisada')} />}
               <Button title="Implementada" size="sm" variant="success" onPress={() => void cambiarEstado(item.id_sugerencia, 'implementada')} />
             </View>
           )}
@@ -141,17 +154,6 @@ export function SugerenciasScreen({ rol }: { rol: string }) {
       ListEmptyComponent={cargando ? undefined : <EmptyState title="Sin sugerencias" description="Aún no hay sugerencias registradas." icon="bulb-outline" />}
     />
     </FadeInView>
-  );
-}
-
-function Badge({ label, tone }: { label: string; tone: 'success' | 'info' | 'warning' | 'danger' | 'neutral' }) {
-  const { colors } = useTheme();
-  const bg = tone === 'success' ? colors.successLight : tone === 'info' ? colors.primaryLight : tone === 'warning' ? colors.warningLight : tone === 'danger' ? colors.dangerLight : colors.surfaceAlt;
-  const color = tone === 'success' ? colors.success : tone === 'info' ? colors.primary : tone === 'warning' ? colors.warning : tone === 'danger' ? colors.danger : colors.textSecondary;
-  return (
-    <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, backgroundColor: bg }}>
-      <Text style={{ fontSize: 12, fontWeight: '700', textTransform: 'capitalize', color }}>{label}</Text>
-    </View>
   );
 }
 

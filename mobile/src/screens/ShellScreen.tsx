@@ -26,14 +26,15 @@ type Props = { sesion: Sesion; onSalir: () => void };
 
 export function ShellScreen({ sesion, onSalir }: Props) {
   const { colors, isDark, toggle } = useTheme();
+  const { width } = useWindowDimensions();
+  const esMovil = width < 768;
+  const columns = width >= 1024 ? 3 : width >= 768 ? 2 : 1;
   const [pantalla, setPantalla] = useState('inicio');
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(esMovil);
   const [detalleFactura, setDetalleFactura] = useState<number | null>(null);
   const [detalleReserva, setDetalleReserva] = useState<number | null>(null);
   const [establecimiento, setEstablecimiento] = useState('Facturación');
   const [conectado, setConectado] = useState(true);
-  const { width } = useWindowDimensions();
-  const columns = width >= 1024 ? 3 : width >= 768 ? 2 : 1;
 
   useEffect(() => {
     void verificarConexion();
@@ -89,7 +90,7 @@ export function ShellScreen({ sesion, onSalir }: Props) {
       case 'facturas': return <FacturasScreen rol={sesion.rol} onDetalle={setDetalleFactura} onDetalleReserva={setDetalleReserva} />;
       case 'reservas': return <ReservasScreen onCreada={setDetalleReserva} />;
       default: return (
-        <ScrollView contentContainerStyle={styles.inicio}>
+        <ScrollView showsVerticalScrollIndicator contentContainerStyle={styles.inicio}>
           <View style={styles.hero}>
             <View>
               <Text style={[styles.saludo, { color: colors.text }]}>{saludo()}, {sesion.nombre}</Text>
@@ -120,7 +121,12 @@ export function ShellScreen({ sesion, onSalir }: Props) {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <Sidebar rol={sesion.rol} actual={detalleFactura ? 'facturas' : detalleReserva ? 'reservas' : pantalla} collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed((v) => !v)} onSelect={(k) => { setDetalleFactura(null); setDetalleReserva(null); setPantalla(k); }} />
+      {esMovil && !sidebarCollapsed && <Pressable style={styles.backdrop} onPress={() => setSidebarCollapsed(true)} />}
+      {(!esMovil || !sidebarCollapsed) && (
+        <View style={esMovil ? styles.sidebarOverlay : undefined}>
+          <Sidebar rol={sesion.rol} actual={detalleFactura ? 'facturas' : detalleReserva ? 'reservas' : pantalla} collapsed={esMovil ? false : sidebarCollapsed} onToggle={() => setSidebarCollapsed((v) => !v)} onSelect={(k) => { setDetalleFactura(null); setDetalleReserva(null); setPantalla(k); if (esMovil) setSidebarCollapsed(true); }} />
+        </View>
+      )}
       <View style={styles.main}>
         <Topbar establecimiento={establecimiento} conectado={conectado} nombre={sesion.nombre} rol={sesion.rol} isDark={isDark} onToggleTheme={toggle} onToggleSidebar={() => setSidebarCollapsed((v) => !v)} onSalir={onSalir} />
         <View style={styles.content}>
@@ -137,6 +143,8 @@ const styles = StyleSheet.create({
   root: { flex: 1, flexDirection: 'row' },
   main: { flex: 1 },
   content: { flex: 1 },
+  backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0, 0, 0, 0.45)', zIndex: 10 },
+  sidebarOverlay: { position: 'absolute', top: 0, left: 0, bottom: 0, zIndex: 11 },
   inicio: { padding: 24, gap: 20 },
   suspense: { alignItems: 'center', flex: 1, justifyContent: 'center' },
   hero: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 },

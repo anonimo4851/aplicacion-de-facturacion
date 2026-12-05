@@ -901,3 +901,15 @@ aplicacion de facturacion/
 ### 8. Estado del proyecto
 - Fases 1 a 11 completadas y validadas.
 - Modo offline, tema oscuro, animaciones, paginación, exportación CSV, chat interno, buzón de sugerencias y optimizaciones de rendimiento (lazy loading y FlatList) implementados y validados.
+
+### Pulido final (calidad y experiencia)
+- Corregida la API de archivos de Expo SDK 58 (`File`/`Paths`) para la exportación CSV y la caché offline.
+- Generación de PDF compatible con web (ventana de impresión) y con celular (archivo + compartir).
+- Avisos y confirmaciones funcionando también en Expo Web.
+- Chat interno: desplazamiento automático, envío con Enter, marcado de mensajes leídos y contador de no leídos.
+- Diseño adaptable: menú lateral deslizable en celular, barra superior compacta y chat en columna en pantallas pequeñas.
+- Componente Badge unificado y método de pago activo resaltado en los detalles.
+- `app.json`: nombre "Facturación" y apariencia automática (respeta el modo oscuro del sistema).
+- Limpieza de memoria del limitador de peticiones en ejecuciones prolongadas.
+- Exportación CSV de facturas y reservas según la vista seleccionada.
+- Opción "Sin categoría" restaurada en los desplegables y "Ver todas" separado para limpiar el filtro; filtros `sin_categoria` en artículos, facturas y reservas.

@@ -118,8 +118,8 @@ export function NuevaFacturaScreen({ onCreada }: Props) {
   if (cargando) return <View style={styles.cargando}><ActivityIndicator color={colors.primary} /></View>;
 
   return (
-    <FadeInView style={{ flex: 1 }}>
-      <ScrollView ref={scrollRef} contentContainerStyle={styles.contenedor}>
+    <FadeInView style={{ flex: 1, backgroundColor: colors.background }}>
+      <ScrollView showsVerticalScrollIndicator ref={scrollRef} contentContainerStyle={styles.contenedor}>
       <ScreenHeader title="Nueva factura" subtitle="Selecciona el cliente y agrega los artículos de la venta." />
 
       {facturaCreada && (

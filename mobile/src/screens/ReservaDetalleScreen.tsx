@@ -5,9 +5,9 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 
 import { API_BASE_URL } from '../config';
+import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
-import { EmptyState } from '../components/EmptyState';
 import { FadeInView } from '../components/FadeInView';
 import { Input } from '../components/Input';
 import { ScreenHeader } from '../components/ScreenHeader';
@@ -86,10 +86,24 @@ export function ReservaDetalleScreen({ idReserva, rol, onCancelada }: Props) {
   async function generarPdf() {
     if (!reserva) return;
     const articulos = reserva.detalles.map((detalle) => `<tr><td>${detalle.nombre_articulo}</td><td>${detalle.cantidad}</td><td>${dinero(detalle.precio_unitario)}</td><td>${dinero(detalle.subtotal)}</td></tr>`).join('');
-    const html = `<html><body><h2>Comprobante de reserva</h2><p><strong>Número:</strong> ${reserva.numero_reserva}</p><p><strong>Cliente:</strong> ${reserva.nombre_cliente}</p><p><strong>Fecha:</strong> ${new Date(reserva.fecha_reserva).toLocaleString('es-CO')}</p><table border="1" cellpadding="6" cellspacing="0"><thead><tr><th>Artículo</th><th>Cantidad</th><th>Precio unitario</th><th>Subtotal</th></tr></thead><tbody>${articulos}</tbody></table><p><strong>Total:</strong> ${dinero(reserva.total)}</p><p><strong>Abonado:</strong> ${dinero(reserva.total_abonado)}</p><p><strong>Saldo pendiente:</strong> ${dinero(reserva.saldo_pendiente)}</p><p><strong>Estado:</strong> ${reserva.estado}</p></body></html>`;
-    const archivo = await Print.printToFileAsync({ html });
-    if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(archivo.uri);
-    Alert.alert('PDF generado', 'Se abrió la opción para compartir o guardar el PDF.');
+    const html = `<html><head><meta charset="utf-8"/><style>body{font-family:sans-serif}h2{color:#1D4ED8}table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:6px;text-align:left}</style></head><body><h2>Comprobante de reserva</h2><p><strong>Número:</strong> ${reserva.numero_reserva}</p><p><strong>Cliente:</strong> ${reserva.nombre_cliente}</p><p><strong>Fecha:</strong> ${new Date(reserva.fecha_reserva).toLocaleString('es-CO')}</p><table><thead><tr><th>Artículo</th><th>Cantidad</th><th>Precio unitario</th><th>Subtotal</th></tr></thead><tbody>${articulos}</tbody></table><p><strong>Total:</strong> ${dinero(reserva.total)}</p><p><strong>Abonado:</strong> ${dinero(reserva.total_abonado)}</p><p><strong>Saldo pendiente:</strong> ${dinero(reserva.saldo_pendiente)}</p><p><strong>Estado:</strong> ${reserva.estado}</p></body></html>`;
+    try {
+      if (Platform.OS === 'web') {
+        const ventana = window.open('', '_blank');
+        if (ventana) {
+          ventana.document.write(html);
+          ventana.document.close();
+          ventana.focus();
+          ventana.print();
+        }
+        return;
+      }
+      const archivo = await Print.printToFileAsync({ html });
+      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(archivo.uri);
+      Alert.alert('PDF generado', 'Se abrió la opción para compartir o guardar el PDF.');
+    } catch (error) {
+      Alert.alert('No fue posible generar el PDF', error instanceof Error ? error.message : 'Inténtalo nuevamente.');
+    }
   }
 
   async function enviarCorreo() {
@@ -155,8 +169,8 @@ export function ReservaDetalleScreen({ idReserva, rol, onCancelada }: Props) {
   );
 
   return (
-    <FadeInView style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={styles.contenedor}>
+    <FadeInView style={{ flex: 1, backgroundColor: colors.background }}>
+      <ScrollView showsVerticalScrollIndicator contentContainerStyle={styles.contenedor}>
       <ScreenHeader title={reserva.numero_reserva} subtitle="Comprobante de reserva" />
 
       <Card style={styles.encabezadoCard}>
@@ -211,7 +225,7 @@ export function ReservaDetalleScreen({ idReserva, rol, onCancelada }: Props) {
               <View style={styles.metodos}>
                 {(['efectivo', 'transferencia', 'tarjeta', 'otro'] as MetodoPago[]).map((opcion) => (
                   <Pressable key={opcion} onPress={() => setMetodoPago(opcion)} style={[styles.metodo, metodoPago === opcion && styles.metodoActivo]}>
-                    <Text style={styles.metodoTexto}>{opcion}</Text>
+                    <Text style={[styles.metodoTexto, metodoPago === opcion && styles.metodoTextoActivo]}>{opcion}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -240,17 +254,6 @@ export function ReservaDetalleScreen({ idReserva, rol, onCancelada }: Props) {
       </View>
     </ScrollView>
     </FadeInView>
-  );
-}
-
-function Badge({ label, tone }: { label: string; tone: 'success' | 'warning' | 'danger' | 'neutral' }) {
-  const { colors } = useTheme();
-  const bg = tone === 'success' ? colors.successLight : tone === 'warning' ? colors.warningLight : tone === 'danger' ? colors.dangerLight : colors.surfaceAlt;
-  const color = tone === 'success' ? colors.success : tone === 'warning' ? colors.warning : tone === 'danger' ? colors.danger : colors.textSecondary;
-  return (
-    <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, backgroundColor: bg }}>
-      <Text style={{ fontSize: 12, fontWeight: '700', textTransform: 'capitalize', color }}>{label}</Text>
-    </View>
   );
 }
 
@@ -284,6 +287,7 @@ function createStyles(colors: any, t: any) {
   metodo: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   metodoActivo: { backgroundColor: colors.primaryLight, borderColor: colors.primary },
   metodoTexto: { color: colors.text, textTransform: 'capitalize', fontSize: 13 },
+  metodoTextoActivo: { color: colors.primary, fontWeight: '700' },
   avisoCorreo: { color: colors.success, fontWeight: '700', marginBottom: spacing.md },
   acciones: { gap: spacing.sm, marginTop: spacing.md },
   badge: { paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: radius.full },

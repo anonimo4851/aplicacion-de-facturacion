@@ -1,7 +1,7 @@
 """Chat interno entre usuarios."""
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from ..database import obtener_sesion
@@ -33,7 +33,22 @@ def listar_usuarios_chat(
     usuario: Usuario = Depends(exigir_roles("administrador", "cajero")),
 ) -> list[dict[str, object]]:
     usuarios = sesion.scalars(select(Usuario).where(Usuario.activo.is_(True), Usuario.id_usuario != usuario.id_usuario).order_by(Usuario.nombre)).all()
-    return [{"id_usuario": u.id_usuario, "nombre": f"{u.nombre} {u.apellido or ''}".strip(), "rol": sesion.scalar(select(Rol.nombre).where(Rol.id_rol == u.id_rol))} for u in usuarios]
+    no_leidos = dict(
+        sesion.execute(
+            select(MensajeChat.id_emisor, func.count())
+            .where(MensajeChat.id_receptor == usuario.id_usuario, MensajeChat.leido.is_(False))
+            .group_by(MensajeChat.id_emisor)
+        ).all()
+    )
+    return [
+        {
+            "id_usuario": u.id_usuario,
+            "nombre": f"{u.nombre} {u.apellido or ''}".strip(),
+            "rol": sesion.scalar(select(Rol.nombre).where(Rol.id_rol == u.id_rol)),
+            "no_leidos": no_leidos.get(u.id_usuario, 0),
+        }
+        for u in usuarios
+    ]
 
 
 @router.get("/mensajes", response_model=list[MensajeChatRespuesta])
@@ -72,6 +87,27 @@ def enviar_mensaje(
     sesion.commit()
     sesion.refresh(mensaje)
     return _respuesta(mensaje, sesion)
+
+
+@router.patch("/mensajes/leidos")
+def marcar_conversacion_leida(
+    con_usuario: int,
+    sesion: Session = Depends(obtener_sesion),
+    usuario: Usuario = Depends(exigir_roles("administrador", "cajero")),
+) -> dict[str, int]:
+    """Marca como leídos todos los mensajes recibidos de un usuario."""
+
+    actualizados = (
+        sesion.query(MensajeChat)
+        .filter(
+            MensajeChat.id_emisor == con_usuario,
+            MensajeChat.id_receptor == usuario.id_usuario,
+            MensajeChat.leido.is_(False),
+        )
+        .update({MensajeChat.leido: True}, synchronize_session=False)
+    )
+    sesion.commit()
+    return {"actualizados": actualizados}
 
 
 @router.patch("/mensajes/{id_mensaje}/leido", response_model=MensajeChatRespuesta)
