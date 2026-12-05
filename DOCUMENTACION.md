@@ -1,3 +1,4 @@
+# Esta aplicacion fue hecha por gusto y satisfaccion personal, si sienten que le falta algo a la aplicacion diganmelo por issues, puede que tarde un poco en responder pero es porque solo respondo de noche o madrugada
 # Documentación: aplicación de facturación, inventario y reservas
 
 Aplicación de punto de venta (POS) para una mueblería o comercio: facturas, fiados, reservas, abonos, inventario, clientes, comprobantes y administración de usuarios.
